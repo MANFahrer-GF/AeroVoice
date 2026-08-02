@@ -106,6 +106,15 @@ public static class Texts
         ["slower"] = ("langsamer", "slower"),
         ["faster"] = ("schneller", "faster"),
 
+        // Update-Karte in den Einstellungen
+        ["updateSectionHeading"] = ("Update", "Update"),
+        ["currentVersion"] = ("Aktuelle Version", "Current version"),
+        ["checkForUpdatesNow"] = ("Jetzt prüfen", "Check now"),
+        ["checkingForUpdates"] = ("Suche nach Updates ...", "Checking for updates ..."),
+        ["noUpdateAvailable"] = ("Du hast schon die neueste Version.", "You already have the latest version."),
+        ["updateFoundAndDownloaded"] = ("Version {0} heruntergeladen — bereit zur Installation über den Hinweis oben.",
+                                        "Version {0} downloaded — ready to install via the badge above."),
+
         // Einrichtung
         ["setup"] = ("Einrichtung", "Setup"),
         ["setupIntro"] = ("Für Stimme und Spracherkennung werden einmalig zwei Modelle geladen. " +

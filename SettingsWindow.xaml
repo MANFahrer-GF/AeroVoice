@@ -97,6 +97,23 @@
         <TextBlock x:Name="GateRuleText" Style="{StaticResource Label}"
                    TextWrapping="Wrap" Margin="0,0,0,20" />
 
+        <!-- Update -->
+        <TextBlock x:Name="UpdateHeading" Style="{StaticResource Heading}" />
+        <Border Style="{StaticResource Card}" Margin="0,0,0,20">
+          <StackPanel>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="UpdateVersionText" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <Button x:Name="CheckUpdateButton" Grid.Column="1" Click="OnCheckUpdate" />
+            </Grid>
+            <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Label}" TextWrapping="Wrap"
+                       Margin="0,8,0,0" Visibility="Collapsed" />
+          </StackPanel>
+        </Border>
+
         <!-- Einrichtung -->
         <TextBlock x:Name="SetupHeading" Style="{StaticResource Heading}" />
         <TextBlock x:Name="SetupIntro" Style="{StaticResource Label}" TextWrapping="Wrap"

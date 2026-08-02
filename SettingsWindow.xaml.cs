@@ -76,6 +76,9 @@ public partial class SettingsWindow : Window
         ReadMenusBox.Content = Texts.Get("readMenus");
         AlwaysOnTopBox.Content = Texts.Get("alwaysOnTop");
         CheckUpdatesBox.Content = Texts.Get("checkUpdates");
+        UpdateHeading.Text = Texts.Get("updateSectionHeading").ToUpperInvariant();
+        UpdateVersionText.Text = $"{Texts.Get("currentVersion")}: v{AppInfo.Version}";
+        CheckUpdateButton.Content = Texts.Get("checkForUpdatesNow");
         RateLabel.Text = Texts.Get("speechRate");
         FasterLabel.Text = Texts.Get("faster");
         SlowerLabel.Text = Texts.Get("slower");
@@ -261,6 +264,29 @@ public partial class SettingsWindow : Window
     }
 
     private void OnOpenSound(object sender, RoutedEventArgs e) => _speech?.OpenSoundSettings();
+
+    /// <summary>
+    /// Stoesst dieselbe Pruefung an, die auch beim Start still im Hintergrund
+    /// laeuft -- nur eben auf Wunsch und mit sichtbarem Ergebnis, auch wenn
+    /// nichts Neues da ist. Die eigentliche Arbeit (pruefen, laden, Badge
+    /// setzen) macht das Hauptfenster, damit es nur eine Stelle dafuer gibt.
+    /// </summary>
+    private async void OnCheckUpdate(object sender, RoutedEventArgs e)
+    {
+        if (Owner is not MainWindow main) return;
+
+        CheckUpdateButton.IsEnabled = false;
+        UpdateStatusText.Text = Texts.Get("checkingForUpdates");
+        UpdateStatusText.Visibility = Visibility.Visible;
+
+        var info = await main.CheckForUpdatesManuallyAsync();
+
+        UpdateStatusText.Text = info is null
+            ? Texts.Get("noUpdateAvailable")
+            : string.Format(Texts.Get("updateFoundAndDownloaded"), $"v{info.Version}");
+
+        CheckUpdateButton.IsEnabled = true;
+    }
 
     private async void OnDownload(object sender, RoutedEventArgs e)
     {

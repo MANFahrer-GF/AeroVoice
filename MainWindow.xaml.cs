@@ -202,8 +202,18 @@ public partial class MainWindow : Window
         // unwichtigste Netzwerkanfrage beim Start.
         await Task.Delay(TimeSpan.FromSeconds(8));
 
+        await RunUpdateCheckAsync();
+    }
+
+    /// <summary>
+    /// Der eigentliche Ablauf hinter der Update-Pruefung -- gemeinsam genutzt
+    /// vom stillen Start-Check und vom Knopf in den Einstellungen, damit beide
+    /// Wege dieselbe Kopfzeilen-Badge setzen statt zwei Kopien zu pflegen.
+    /// </summary>
+    private async Task<Update.UpdateInfo?> RunUpdateCheckAsync()
+    {
         var info = await Update.UpdateChecker.CheckAsync();
-        if (info is null) return;
+        if (info is null) return null;
 
         AddLog($"Update available: AeroVoice {info.Version} ({info.ReleaseUrl})");
 
@@ -211,7 +221,7 @@ public partial class MainWindow : Window
         if (path is null)
         {
             AddLog("Update download failed -- staying on the current version.");
-            return;
+            return null;
         }
 
         _pendingInstaller = path;
@@ -223,7 +233,12 @@ public partial class MainWindow : Window
             UpdateBadge.ToolTip = Texts.Get("updateReadyHint");
             UpdateBadge.Visibility = Visibility.Visible;
         });
+
+        return info;
     }
+
+    /// <summary>Manueller Anstoss aus den Einstellungen -- unabhaengig vom Haekchen "beim Start pruefen".</summary>
+    public Task<Update.UpdateInfo?> CheckForUpdatesManuallyAsync() => RunUpdateCheckAsync();
 
     private void OnInstallUpdate(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
