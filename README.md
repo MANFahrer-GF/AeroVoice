@@ -1,5 +1,7 @@
 # AeroVoice — Voice Control for GSX Pro
 
+![AeroVoice — voice control for GSX Pro](Assets/hero.png)
+
 A small Windows desktop app that lets you operate **GSX Pro** (Ground Services X) in
 **Microsoft Flight Simulator 2020 / 2024** entirely by voice — hold a push-to-talk key,
 speak, and AeroVoice reads out GSX's menus and answers them for you.
