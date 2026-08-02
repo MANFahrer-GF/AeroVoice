@@ -1,0 +1,72 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GsxVoice.HelpWindow"
+        Title="Help" Height="680" Width="580"
+        Background="{StaticResource Bg}"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize"
+        MinHeight="420" MinWidth="480">
+
+  <Grid Margin="22,20,22,20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <!-- Kopf -->
+    <StackPanel Grid.Row="0" Margin="0,0,0,16">
+      <TextBlock x:Name="HeaderTitle" Style="{StaticResource Title}" FontSize="20" />
+      <TextBlock x:Name="HeaderSub" Style="{StaticResource Label}" Margin="1,4,0,0"
+                 TextWrapping="Wrap" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
+      <StackPanel>
+
+        <!-- Ersteinrichtung -->
+        <TextBlock x:Name="SetupHeading" Style="{StaticResource Heading}" />
+        <Border Style="{StaticResource Card}" Margin="0,0,0,18">
+          <TextBlock x:Name="SetupText" TextWrapping="Wrap" FontSize="13" LineHeight="20"
+                     Foreground="{StaticResource Text}" />
+        </Border>
+
+        <!-- Erste Schritte -->
+        <TextBlock x:Name="StartHeading" Style="{StaticResource Heading}" />
+        <Border Style="{StaticResource Card}" Margin="0,0,0,18">
+          <TextBlock x:Name="StartText" TextWrapping="Wrap" FontSize="13" LineHeight="20"
+                     Foreground="{StaticResource Text}" />
+        </Border>
+
+        <!-- Wie AeroVoice auf Sprache reagiert -->
+        <TextBlock x:Name="ReactHeading" Style="{StaticResource Heading}" />
+        <Border Style="{StaticResource Card}" Margin="0,0,0,18">
+          <TextBlock x:Name="ReactText" TextWrapping="Wrap" FontSize="13" LineHeight="20"
+                     Foreground="{StaticResource Text}" />
+        </Border>
+
+        <!-- Erkannte Befehle -->
+        <TextBlock x:Name="CommandsHeading" Style="{StaticResource Heading}" />
+        <Border Style="{StaticResource Card}" Margin="0,0,0,18">
+          <StackPanel>
+            <TextBlock x:Name="CommandsIntro" TextWrapping="Wrap" FontSize="13" LineHeight="20"
+                       Foreground="{StaticResource Text}" Margin="0,0,0,10" />
+            <TextBlock x:Name="CommandsList" TextWrapping="Wrap" FontSize="12.5" LineHeight="20"
+                       FontFamily="{StaticResource PlexMono}"
+                       Foreground="{StaticResource Accent}" />
+          </StackPanel>
+        </Border>
+
+        <!-- Tipps und Fehlerbehebung -->
+        <TextBlock x:Name="TipsHeading" Style="{StaticResource Heading}" />
+        <Border Style="{StaticResource Card}" Margin="0,0,0,4">
+          <TextBlock x:Name="TipsText" TextWrapping="Wrap" FontSize="13" LineHeight="20"
+                     Foreground="{StaticResource Text}" />
+        </Border>
+
+      </StackPanel>
+    </ScrollViewer>
+
+    <Button Grid.Row="2" x:Name="CloseButton" Style="{StaticResource Primary}"
+            HorizontalAlignment="Right" Margin="0,16,0,0" Click="OnClose" />
+  </Grid>
+</Window>

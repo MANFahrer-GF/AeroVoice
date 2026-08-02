@@ -1,0 +1,24 @@
+## Build-Ausgaben
+bin/
+obj/
+publish/
+*.pdb
+
+## Visual Studio / Rider
+.vs/
+.idea/
+*.user
+*.suo
+
+## Laufzeit-Dateien -- entstehen erst auf dem Zielrechner, gehoeren nicht ins Repo
+einstellungen.json
+gsx_protokoll.log
+logs/
+piper/
+whisper/
+runtimes/
+
+## sonstiges
+*.log
+.DS_Store
+Thumbs.db

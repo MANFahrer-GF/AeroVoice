@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>GsxVoice</RootNamespace>
+    <AssemblyName>AeroVoice</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>AeroVoice</Product>
+    <AssemblyTitle>AeroVoice for GSX Pro</AssemblyTitle>
+    <Company>Thomas Kant, Gifhorn</Company>
+    <Authors>Thomas Kant</Authors>
+    <Copyright>© 2026 Thomas Kant, Gifhorn</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="Whisper.net" Version="1.8.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.8.1" />
+  </ItemGroup>
+
+  <!--
+    Whisper.net sucht seine native Bibliothek IMMER im Unterordner
+    "runtimes\win-x64" neben der .exe, nie daneben und nie im
+    Temp-Verzeichnis, in das PublishSingleFile andere native DLLs
+    selbst entpackt. Bei einer Single-File-Veroeffentlichung wandern
+    diese vier DLLs aber normalerweise MIT in die eine .exe hinein
+    und liegen dann nirgends als lose Datei; Whisper findet sie nicht,
+    die Spracherkennung bleibt stumm ("whisper.dll is missing").
+
+    Deshalb hier von Hand: nach jedem "dotnet publish" fuer win-x64
+    werden die vier DLLs aus dem NuGet-Cache zusaetzlich als lose
+    Dateien neben die veroeffentlichte .exe kopiert.
+  -->
+  <Target Name="CopyWhisperNativeLibraries" AfterTargets="Publish"
+          Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <ItemGroup>
+      <WhisperNative Include="$(NuGetPackageRoot)whisper.net.runtime\1.8.1\build\win-x64\*.dll" />
+    </ItemGroup>
+    <MakeDir Directories="$(PublishDir)runtimes\win-x64" />
+    <Copy SourceFiles="@(WhisperNative)" DestinationFolder="$(PublishDir)runtimes\win-x64" />
+    <Error Condition="'@(WhisperNative)' == ''"
+           Text="Whisper-native-DLLs nicht im NuGet-Cache gefunden. Spracherkennung waere ohne sie stumm." />
+  </Target>
+
+  <ItemGroup>
+    <Resource Include="Fonts\IBMPlexSans-Regular.ttf" />
+    <Resource Include="Fonts\IBMPlexSans-Medium.ttf" />
+    <Resource Include="Fonts\IBMPlexSans-SemiBold.ttf" />
+    <Resource Include="Fonts\IBMPlexSans-Bold.ttf" />
+    <Resource Include="Fonts\IBMPlexMono-Regular.ttf" />
+    <Resource Include="Fonts\IBMPlexMono-Medium.ttf" />
+    <Resource Include="Fonts\IBMPlexMono-SemiBold.ttf" />
+  </ItemGroup>
+</Project>

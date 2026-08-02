@@ -1,0 +1,146 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GsxVoice.SettingsWindow"
+        Title="Settings" Height="720" Width="560"
+        Background="{StaticResource Bg}"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize">
+
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
+      <StackPanel>
+
+        <!-- Sprache der Oberflaeche -->
+        <TextBlock x:Name="LanguageHeading" Style="{StaticResource Heading}" />
+        <ComboBox x:Name="LanguageBox" Margin="0,0,0,20">
+          <ComboBoxItem Content="Deutsch" Tag="de" />
+          <ComboBoxItem Content="English" Tag="en" />
+        </ComboBox>
+
+        <!-- Sprechtaste -->
+        <TextBlock x:Name="TalkHeading" Style="{StaticResource Heading}" />
+        <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="TalkValue" VerticalAlignment="Center" FontWeight="SemiBold"
+                       TextWrapping="Wrap" Margin="0,0,10,0" />
+            <Button x:Name="RebindButton" Grid.Column="1" Click="OnRebind" />
+          </Grid>
+        </Border>
+        <CheckBox x:Name="RequireTalkBox" Margin="0,0,0,8" />
+
+        <!-- Taste fuers GSX-Menue -->
+        <TextBlock x:Name="MenuKeyHeading" Style="{StaticResource Heading}" />
+        <Border Style="{StaticResource Card}" Margin="0,0,0,6">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="MenuKeyValue" VerticalAlignment="Center" FontWeight="SemiBold"
+                       TextWrapping="Wrap" Margin="0,0,10,0" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <Button x:Name="MenuKeyClearButton" Margin="0,0,6,0" Click="OnClearMenuKey" />
+              <Button x:Name="MenuKeyButton" Click="OnRebindMenuKey" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <TextBlock x:Name="ControllerText" Style="{StaticResource Label}"
+                   TextWrapping="Wrap" Margin="0,0,0,20" />
+
+        <!-- Mikrofon -->
+        <TextBlock x:Name="MicHeading" Style="{StaticResource Heading}" />
+        <ComboBox x:Name="MicBox" Margin="0,0,0,8" SelectionChanged="OnMicChanged" />
+        <Grid Margin="0,0,0,8">
+          <Border Height="7" CornerRadius="4" Background="{StaticResource Sunken}" />
+          <Border x:Name="LevelBar" Height="7" CornerRadius="4" Width="0"
+                  HorizontalAlignment="Left" Background="{StaticResource Done}" />
+        </Grid>
+        <Button x:Name="SoundButton" HorizontalAlignment="Left" Margin="0,0,0,20"
+                Click="OnOpenSound" />
+
+        <!-- Verhalten -->
+        <TextBlock x:Name="BehaviourHeading" Style="{StaticResource Heading}" />
+        <CheckBox x:Name="AutoOperatorBox" />
+        <TextBlock x:Name="AutoOperatorHint" Style="{StaticResource Label}"
+                   TextWrapping="Wrap" Margin="26,0,0,8" />
+        <CheckBox x:Name="ExtendTimeoutBox" />
+        <CheckBox x:Name="MuteGsxBox" />
+        <TextBlock x:Name="MuteGsxHint" Style="{StaticResource Label}"
+                   TextWrapping="Wrap" Margin="26,0,0,8" />
+        <CheckBox x:Name="ReadMenusBox" />
+        <CheckBox x:Name="AnnounceBox" />
+        <CheckBox x:Name="AlwaysOnTopBox" Margin="0,0,0,8" />
+        <CheckBox x:Name="CheckUpdatesBox" Margin="0,0,0,10" />
+
+        <TextBlock x:Name="RateLabel" Style="{StaticResource Label}" />
+        <Grid Margin="0,4,0,10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="FasterLabel" Style="{StaticResource Label}" VerticalAlignment="Center" />
+          <Slider x:Name="RateSlider" Grid.Column="1" Minimum="0.9" Maximum="1.8"
+                  TickFrequency="0.05" IsSnapToTickEnabled="True" Margin="10,0" />
+          <TextBlock x:Name="SlowerLabel" Grid.Column="2" Style="{StaticResource Label}"
+                     VerticalAlignment="Center" />
+        </Grid>
+
+        <TextBlock x:Name="GateRuleText" Style="{StaticResource Label}"
+                   TextWrapping="Wrap" Margin="0,0,0,20" />
+
+        <!-- Einrichtung -->
+        <TextBlock x:Name="SetupHeading" Style="{StaticResource Heading}" />
+        <TextBlock x:Name="SetupIntro" Style="{StaticResource Label}" TextWrapping="Wrap"
+                   Margin="0,0,0,10" />
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <Grid Margin="0,0,0,7">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="VoiceModelLabel" VerticalAlignment="Center" />
+              <TextBlock x:Name="VoiceModelState" Grid.Column="1" VerticalAlignment="Center"
+                         FontWeight="SemiBold" />
+            </Grid>
+            <Grid Margin="0,0,0,12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="SpeechModelLabel" VerticalAlignment="Center" />
+              <TextBlock x:Name="SpeechModelState" Grid.Column="1" VerticalAlignment="Center"
+                         FontWeight="SemiBold" />
+            </Grid>
+
+            <ProgressBar x:Name="DownloadBar" Height="7" Minimum="0" Maximum="100"
+                         Visibility="Collapsed" Margin="0,0,0,8" />
+            <TextBlock x:Name="DownloadText" Style="{StaticResource Label}"
+                       TextWrapping="Wrap" Margin="0,0,0,8" />
+
+            <Button x:Name="DownloadButton" HorizontalAlignment="Left" Click="OnDownload" />
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
+    </ScrollViewer>
+
+    <Grid Grid.Row="1" Margin="0,18,0,0">
+      <Button x:Name="AboutButton" HorizontalAlignment="Left" Click="OnAbout" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="CancelButton" Margin="0,0,10,0" Click="OnCancel" />
+        <Button x:Name="SaveButton" Style="{StaticResource Primary}" Click="OnSave" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>
