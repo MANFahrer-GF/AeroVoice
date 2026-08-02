@@ -37,6 +37,9 @@ Grab the latest installer from the [Releases page](../../releases) — no admin 
 needed, it installs to your user profile. The speech models (a few hundred MB) are
 downloaded once on first launch.
 
+New here? See [`GETTING_STARTED.md`](GETTING_STARTED.md) for a walkthrough from
+install to your first voice command.
+
 ## Building from source
 
 ```
@@ -83,6 +86,13 @@ and redistribution need Thomas Kant's explicit consent.
 
 Bug reports and suggestions are welcome via [Issues](../../issues).
 
+## Support
+
+AeroVoice is free and always will be — no ads, no telemetry, no subscription. If it
+made a rushed turnaround a little easier and you'd like to say thanks, you're welcome
+to send a coffee via PayPal: **[cloud@kant.ovh](https://www.paypal.com/donate/?business=cloud@kant.ovh&currency_code=EUR)**.
+Never expected, always appreciated.
+
 ---
 
 ## Deutsch
@@ -101,3 +111,8 @@ Die fertige Installer-`.exe` gibt es auf der [Releases-Seite](../../releases). L
 und Nutzungsbedingungen stehen in [`URHEBERRECHT.md`](URHEBERRECHT.md) — der Quelltext
 ist einsehbar, aber nicht frei; Änderungen und Weitergabe nur mit ausdrücklicher
 Zustimmung von Thomas Kant.
+
+**Unterstützung:** AeroVoice ist kostenlos und bleibt es auch — keine Werbung, keine
+Telemetrie, kein Abo. Wer sich bedanken möchte, kann das gerne per PayPal tun:
+[cloud@kant.ovh](https://www.paypal.com/donate/?business=cloud@kant.ovh&currency_code=EUR).
+Nie erwartet, immer willkommen.
