@@ -1,4 +1,4 @@
-; AeroVoice -- Installer
+﻿; AeroVoice -- Installer
 ;
 ; Installiert AeroVoice fuer den aktuellen Benutzer (kein Admin noetig),
 ; legt Start-Menue- und Desktop-Verknuepfung an und schreibt einen
