@@ -32,18 +32,25 @@ public static class ModelInstaller
     private static string PiperFolder => Path.Combine(BaseDirectory, "piper");
     private static string WhisperFolder => Path.Combine(BaseDirectory, "whisper");
 
+    // Dieselben Schwellen wie unten bei den Downloads (siehe DownloadAsync-Aufrufe).
+    // Muessen uebereinstimmen: sonst haelt eine Datei, die "vorhanden genug zum
+    // Ueberspringen" ist, aber unter der "installiert"-Schwelle liegt, den
+    // Download-Knopf fuer immer in einem Zustand fest, der sich nicht behebt.
+    private const long MinVoiceModelBytes = 10_000_000;
+    private const long MinSpeechModelBytes = 50_000_000;
+
     /// <summary>Ist die Stimme vollstaendig vorhanden?</summary>
     public static bool HasVoice =>
         Directory.Exists(PiperFolder) &&
         Directory.EnumerateFiles(PiperFolder, "piper.exe", SearchOption.AllDirectories).Any() &&
         Directory.EnumerateFiles(PiperFolder, "*.onnx", SearchOption.AllDirectories)
-            .Any(f => new FileInfo(f).Length > 10_000_000);
+            .Any(f => new FileInfo(f).Length > MinVoiceModelBytes);
 
     /// <summary>Ist das Spracherkennungsmodell da?</summary>
     public static bool HasSpeech =>
         Directory.Exists(WhisperFolder) &&
         Directory.EnumerateFiles(WhisperFolder, "*.bin", SearchOption.AllDirectories)
-            .Any(f => new FileInfo(f).Length > 50_000_000);
+            .Any(f => new FileInfo(f).Length > MinSpeechModelBytes);
 
     /// <summary>Laedt, was fehlt. Meldet Fortschritt in Prozent je Schritt.</summary>
     public static async Task<bool> InstallAsync(IProgress<(string What, double Percent)> progress)
@@ -58,7 +65,7 @@ public static class ModelInstaller
 
                 var archive = Path.Combine(Path.GetTempPath(), "piper_windows_amd64.zip");
 
-                await DownloadAsync(http, PiperRelease, archive, "Piper", progress);
+                await DownloadAsync(http, PiperRelease, archive, "Piper", progress, minSize: 1_000_000);
 
                 progress.Report(("Piper: unpacking", 100));
                 ZipFile.ExtractToDirectory(archive, PiperFolder, overwriteFiles: true);
@@ -66,10 +73,12 @@ public static class ModelInstaller
                 try { File.Delete(archive); } catch (Exception) { /* egal */ }
 
                 await DownloadAsync(http, VoiceModel,
-                    Path.Combine(PiperFolder, "en_US-lessac-medium.onnx"), "Voice", progress);
+                    Path.Combine(PiperFolder, "en_US-lessac-medium.onnx"), "Voice", progress,
+                    minSize: MinVoiceModelBytes);
 
                 await DownloadAsync(http, VoiceModel + ".json",
-                    Path.Combine(PiperFolder, "en_US-lessac-medium.onnx.json"), "Voice", progress);
+                    Path.Combine(PiperFolder, "en_US-lessac-medium.onnx.json"), "Voice", progress,
+                    minSize: 10);
             }
 
             if (!HasSpeech)
@@ -77,7 +86,8 @@ public static class ModelInstaller
                 Directory.CreateDirectory(WhisperFolder);
 
                 await DownloadAsync(http, SpeechModel,
-                    Path.Combine(WhisperFolder, "ggml-base.en.bin"), "Whisper", progress);
+                    Path.Combine(WhisperFolder, "ggml-base.en.bin"), "Whisper", progress,
+                    minSize: MinSpeechModelBytes);
             }
 
             return HasVoice && HasSpeech;
@@ -99,9 +109,10 @@ public static class ModelInstaller
     /// </summary>
     private static async Task DownloadAsync(HttpClient http, string url, string target,
                                             string what,
-                                            IProgress<(string, double)> progress)
+                                            IProgress<(string, double)> progress,
+                                            long minSize)
     {
-        if (File.Exists(target) && new FileInfo(target).Length > 1000) return;
+        if (File.Exists(target) && new FileInfo(target).Length > minSize) return;
 
         var temporary = target + ".teil";
 

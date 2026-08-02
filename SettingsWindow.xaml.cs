@@ -279,13 +279,18 @@ public partial class SettingsWindow : Window
         UpdateStatusText.Text = Texts.Get("checkingForUpdates");
         UpdateStatusText.Visibility = Visibility.Visible;
 
-        var info = await main.CheckForUpdatesManuallyAsync();
+        try
+        {
+            var info = await main.CheckForUpdatesManuallyAsync();
 
-        UpdateStatusText.Text = info is null
-            ? Texts.Get("noUpdateAvailable")
-            : string.Format(Texts.Get("updateFoundAndDownloaded"), $"v{info.Version}");
-
-        CheckUpdateButton.IsEnabled = true;
+            UpdateStatusText.Text = info is null
+                ? Texts.Get("noUpdateAvailable")
+                : string.Format(Texts.Get("updateFoundAndDownloaded"), $"v{info.Version}");
+        }
+        finally
+        {
+            CheckUpdateButton.IsEnabled = true;
+        }
     }
 
     private async void OnDownload(object sender, RoutedEventArgs e)

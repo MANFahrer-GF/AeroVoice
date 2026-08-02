@@ -205,36 +205,53 @@ public partial class MainWindow : Window
         await RunUpdateCheckAsync();
     }
 
+    // Laesst zwei gleichzeitige Anstoesse (stiller Start-Check und Knopf in
+    // den Einstellungen) dieselbe laufende Pruefung teilen, statt zweimal
+    // parallel dieselbe Update-Datei herunterzuladen.
+    private Task<Update.UpdateInfo?>? _updateCheckInFlight;
+
     /// <summary>
     /// Der eigentliche Ablauf hinter der Update-Pruefung -- gemeinsam genutzt
     /// vom stillen Start-Check und vom Knopf in den Einstellungen, damit beide
     /// Wege dieselbe Kopfzeilen-Badge setzen statt zwei Kopien zu pflegen.
     /// </summary>
-    private async Task<Update.UpdateInfo?> RunUpdateCheckAsync()
+    private Task<Update.UpdateInfo?> RunUpdateCheckAsync() =>
+        _updateCheckInFlight ??= RunUpdateCheckCoreAsync();
+
+    private async Task<Update.UpdateInfo?> RunUpdateCheckCoreAsync()
     {
-        var info = await Update.UpdateChecker.CheckAsync();
-        if (info is null) return null;
-
-        AddLog($"Update available: AeroVoice {info.Version} ({info.ReleaseUrl})");
-
-        var path = await Update.UpdateChecker.DownloadAsync(info);
-        if (path is null)
+        try
         {
-            AddLog("Update download failed -- staying on the current version.");
-            return null;
+            var info = await Update.UpdateChecker.CheckAsync();
+            if (info is null) return null;
+
+            AddLog($"Update available: AeroVoice {info.Version} ({info.ReleaseUrl})");
+
+            var path = await Update.UpdateChecker.DownloadAsync(info);
+            if (path is null)
+            {
+                AddLog("Update download failed -- staying on the current version.");
+                return null;
+            }
+
+            _pendingInstaller = path;
+            AddLog($"Update downloaded: {path}");
+
+            Dispatcher.Invoke(() =>
+            {
+                UpdateBadgeText.Text = string.Format(Texts.Get("updateBadge"), $"v{info.Version}");
+                UpdateBadge.ToolTip = Texts.Get("updateReadyHint");
+                UpdateBadge.Visibility = Visibility.Visible;
+            });
+
+            return info;
         }
-
-        _pendingInstaller = path;
-        AddLog($"Update downloaded: {path}");
-
-        Dispatcher.Invoke(() =>
+        finally
         {
-            UpdateBadgeText.Text = string.Format(Texts.Get("updateBadge"), $"v{info.Version}");
-            UpdateBadge.ToolTip = Texts.Get("updateReadyHint");
-            UpdateBadge.Visibility = Visibility.Visible;
-        });
-
-        return info;
+            // Freigeben, statt fuer immer auf dem ersten Ergebnis sitzenzubleiben --
+            // ein spaeterer Knopfdruck soll wieder frisch pruefen duerfen.
+            _updateCheckInFlight = null;
+        }
     }
 
     /// <summary>Manueller Anstoss aus den Einstellungen -- unabhaengig vom Haekchen "beim Start pruefen".</summary>
