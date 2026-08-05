@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using GsxVoice.Setup;
 using Whisper.net;
 
 namespace GsxVoice.Voice;
@@ -32,15 +33,50 @@ public sealed class WhisperEngine : IDisposable
     private WhisperProcessor? _processor;
 
     private readonly Action<string> _log;
+    private readonly string _modelKey;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public string ModelName { get; private set; } = "";
     public bool IsReady => _processor is not null;
 
     /// <summary>
+    /// Drei Viertel der Kerne statt der Haelfte -- Transkription lief spuerbar
+    /// traege, gerade bei den groesseren Modellgroessen. MSFS laeuft
+    /// nebenher weiter, ein Kern bleibt ihm also in jedem Fall; ein ganz
+    /// kurzer Ruckler genau waehrend der (kurzen) Transkriptionsphase ist der
+    /// bewusst in Kauf genommene Preis fuer die schnellere Antwort.
+    /// </summary>
+    private static int ThreadCount => Math.Max(2, Environment.ProcessorCount * 3 / 4);
+
+    /// <summary>
+    /// Wie sicher muss Whisper sein, dass ueberhaupt Sprache da ist, bevor es
+    /// etwas ausgibt? Stand frueher auf 0.6 -- zu vorsichtig fuer kurze,
+    /// echte Kommandos: ein reales Protokoll zeigte "Nothing understood" bei
+    /// fuenf verschiedenen "Yes"/"No"-Antworten unter 1,3 Sekunden, obwohl
+    /// jedes Mal, wenn ueberhaupt Text zurueckkam, die Zuordnung stimmte --
+    /// das Problem lag also nicht am Verstehen, sondern daran, dass Whisper
+    /// kurze Aufnahmen vorschnell als Stille abtat. Die Mindestlaenge von
+    /// einer Viertelsekunde (siehe Recorder.EndPhrase) faengt versehentliche
+    /// Ausloeser bereits ab; diese zweite Bremse muss nicht mehr so stark sein.
+    /// </summary>
+    private const float NoSpeechThreshold = 0.3f;
+
+    /// <summary>
     /// Der Fach-Wortschatz, mit dem Whisper eingestimmt wird. Enthaelt genau
     /// die Kommandos und Richtungen, die beim GSX-Betrieb gesprochen werden --
     /// vor allem die, die das kleine Modell sonst verhoert.
+    ///
+    /// Der Pushback-Teil stammt nicht aus Vermutungen: er ist gegen die
+    /// tatsaechlichen "pushbacklabels" aus 187 installierten Flughafenprofilen
+    /// (%APPDATA%\Virtuali\GSX\MSFS\*.ini, 13.761 Gate-Eintraege) abgeglichen.
+    /// Jeder Flughafen formuliert seine Pushback-Route anders -- welche genau
+    /// gilt, liefert ohnehin die live-Frage aus GSX selbst (siehe
+    /// DialogEngine.Update -> SetQuestionPrompt). Was hier zaehlt, sind die
+    /// Woerter, die ueber sehr viele Flughaefen hinweg immer wieder auftauchen
+    /// und Whisper deshalb von Anfang an gelaeufig sein sollten: "facing" allein
+    /// stand in ueber 10.000 der 13.761 Eintraege, gefolgt von den vollen
+    /// Himmelsrichtungen, "taxiway"/"taxi", "onto", "pull" und "position" --
+    /// keiner davon war vorher im Wortschatz.
     /// </summary>
     private const string Vocabulary =
         "GSX ground services. " +
@@ -50,11 +86,18 @@ public sealed class WhisperEngine : IDisposable
         "Request cabin cleaning. " +
         "Pushback directions: nose left, nose right, tail left, tail right, " +
         "southeast on apron, southwest on apron, straight pushback. " +
+        "Facing north, facing south, facing east, facing west, facing northeast, " +
+        "facing northwest, facing southeast, facing southwest. " +
+        "Onto taxiway, pull forward, standard position. " +
         "Yes. No. Gate, stand, ramp numbers.";
 
-    public WhisperEngine(Action<string> log) => _log = log;
+    public WhisperEngine(Action<string> log, string modelKey)
+    {
+        _log = log;
+        _modelKey = modelKey;
+    }
 
-    /// <summary>Sucht das Modell neben der .exe und laedt es.</summary>
+    /// <summary>Sucht das gewaehlte Modell neben der .exe und laedt es.</summary>
     public bool Load()
     {
         try
@@ -70,15 +113,24 @@ public sealed class WhisperEngine : IDisposable
                 return false;
             }
 
-            var model = Directory.EnumerateFiles(folder, "*.bin", SearchOption.AllDirectories)
-                .OrderByDescending(f => new FileInfo(f).Length)
-                .FirstOrDefault();
+            var files = Directory.EnumerateFiles(folder, "*.bin", SearchOption.AllDirectories).ToList();
 
-            if (model is null)
+            if (files.Count == 0)
             {
                 _log("Whisper folder found but no model inside.");
                 return false;
             }
+
+            // Zuerst die Datei, die zur in den Einstellungen gewaehlten Groesse
+            // passt (siehe ModelInstaller.WhisperModels). Fehlt sie -- z. B.
+            // nach einem Wechsel der Groesse ohne erneuten Download --, faellt
+            // es auf die groesste gefundene Datei zurueck, statt tatenlos zu
+            // bleiben.
+            var wantedName = ModelInstaller.ModelFor(_modelKey).FileName;
+
+            var model = files.FirstOrDefault(f => string.Equals(
+                            Path.GetFileName(f), wantedName, StringComparison.OrdinalIgnoreCase))
+                        ?? files.OrderByDescending(f => new FileInfo(f).Length).First();
 
             ModelName = Path.GetFileNameWithoutExtension(model);
 
@@ -88,7 +140,7 @@ public sealed class WhisperEngine : IDisposable
 
             _processor = _factory.CreateBuilder()
                 .WithLanguage("en")
-                .WithThreads(Math.Max(2, Environment.ProcessorCount / 2))
+                .WithThreads(ThreadCount)
                 // Der Fach-Wortschatz als Vorgabe. Whisper darf zwar frei
                 // schreiben, wird durch diesen "Prompt" aber auf die Begriffe
                 // eingestimmt, die im Cockpit wirklich fallen. Das kleine
@@ -99,7 +151,7 @@ public sealed class WhisperEngine : IDisposable
                 .WithPrompt(Vocabulary)
                 // Ohne diese Bremse erfindet Whisper bei Stille gern ganze
                 // Saetze ("Thank you for watching") -- ein bekannter Effekt.
-                .WithNoSpeechThreshold(0.6f)
+                .WithNoSpeechThreshold(NoSpeechThreshold)
                 .Build();
 
             _log($"Whisper ready. Model: {ModelName}");
@@ -143,6 +195,55 @@ public sealed class WhisperEngine : IDisposable
                  "It belongs in the subfolder runtimes\\win-x64.");
 
         return false;
+    }
+
+    /// <summary>
+    /// Stimmt Whisper auf die Eintraege der gerade offenen GSX-Rueckfrage ein --
+    /// im Klartext, zusaetzlich zum festen Fachwortschatz. Leerer Text setzt auf
+    /// den Fachwortschatz allein zurueck.
+    ///
+    /// Baut dafuer einen neuen, aber leichten Prozessor: das grosse Modell
+    /// bleibt in der Factory geladen (siehe <see cref="Load"/>), nur die
+    /// Decoder-Einstellungen -- allen voran der Prompt -- sind neu. Das
+    /// passiert im Hintergrund und wartet notfalls hinter einer laufenden
+    /// Transkription, statt die Oberflaeche zu blockieren: schlimmstenfalls
+    /// bekommt EIN Antwortversuch noch den alten Prompt, nie ein eingefrorenes
+    /// Fenster.
+    /// </summary>
+    public void SetQuestionPrompt(string questionHint)
+    {
+        if (_factory is null) return;
+
+        var prompt = string.IsNullOrWhiteSpace(questionHint)
+            ? Vocabulary
+            : Vocabulary + " Current options: " + questionHint + ".";
+
+        _ = Task.Run(() =>
+        {
+            _gate.Wait();
+
+            try
+            {
+                var fresh = _factory.CreateBuilder()
+                    .WithLanguage("en")
+                    .WithThreads(ThreadCount)
+                    .WithPrompt(prompt)
+                    .WithNoSpeechThreshold(NoSpeechThreshold)
+                    .Build();
+
+                var old = _processor;
+                _processor = fresh;
+                old?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                _log($"Could not update the recognition prompt: {ex.Message}");
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        });
     }
 
     /// <summary>Schreibt eine Aufnahme in Text um. Leer, wenn nichts verstanden wurde.</summary>

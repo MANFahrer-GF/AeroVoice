@@ -42,6 +42,7 @@ public sealed class Speech : IVoice
 
 
     public event Action<string>? Heard;
+    public event Action? Transcribing;
     public event Action<string>? Log;
 
     public bool CanSpeak => _piper is not null || _modernVoice is not null;
@@ -60,6 +61,14 @@ public sealed class Speech : IVoice
 
     public double MicrophoneLevel => _recorder is { IsRunning: true } ? _recorder.Level : -1;
     public string MicrophoneName => _recorder?.DeviceName ?? "";
+
+    /// <summary>
+    /// Der Dateiname (ohne Endung) des Modells, das Whisper GERADE geladen hat --
+    /// kann von der in den Einstellungen gewaehlten Groesse abweichen, solange
+    /// die neu gewaehlte noch nicht heruntergeladen wurde. Leer, wenn Whisper
+    /// nicht laeuft.
+    /// </summary>
+    public string ActiveWhisperModelName => _whisper?.ModelName ?? "";
 
     /// <summary>Laeuft gerade eine Umschrift?</summary>
     public bool IsThinking { get; private set; }
@@ -181,7 +190,7 @@ public sealed class Speech : IVoice
             _talkKey.Changed += OnTalkKey;
         }
 
-        _whisper = new WhisperEngine(text => Log?.Invoke(text));
+        _whisper = new WhisperEngine(text => Log?.Invoke(text), _settings.WhisperModelSize);
 
         if (!_whisper.Load())
         {
@@ -245,6 +254,8 @@ public sealed class Speech : IVoice
             return;
         }
 
+        Transcribing?.Invoke();
+
         _ = Task.Run(async () =>
         {
             IsThinking = true;
@@ -270,8 +281,8 @@ public sealed class Speech : IVoice
         });
     }
 
-    /// <summary>Whisper braucht keinen Wortschatz -- es hoert frei zu.</summary>
-    public void SetQuestionVocabulary(IEnumerable<string> words) { _ = words; }
+    /// <summary>Reicht die aktuelle Frage an Whisper weiter, siehe <see cref="WhisperEngine.SetQuestionPrompt"/>.</summary>
+    public void SetQuestionPrompt(string questionHint) => _whisper?.SetQuestionPrompt(questionHint);
 
     /// <summary>
     /// Das zuletzt benutzte Mikrofon, sofern es noch angeschlossen ist.

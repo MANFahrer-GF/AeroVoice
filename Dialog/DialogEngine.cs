@@ -102,11 +102,17 @@ public sealed class DialogEngine
         [GsxServiceIds.Cleaning] = "Cleaning"
     };
 
+    // Der Fingerabdruck der Frage, die offen war, als die Aufnahme endete --
+    // nicht zwangsweise mehr dieselbe wie die, die bei Eintreffen der
+    // fertigen Umschrift offen ist. Siehe OnHeard.
+    private string _pendingSignatureAtListen = "";
+
     public DialogEngine(GsxClient client, IVoice voice)
     {
         _client = client;
         _voice = voice;
         _voice.Heard += OnHeard;
+        _voice.Transcribing += () => _pendingSignatureAtListen = Pending?.Signature ?? "";
     }
 
     /// <summary>
@@ -153,7 +159,7 @@ public sealed class DialogEngine
             if (Pending is not null)
             {
                 Pending = null;
-                _voice.SetQuestionVocabulary([]);
+                _voice.SetQuestionPrompt("");
             }
 
             // Der Merker "schon vorgelesen" gilt nur, solange das Menue offen
@@ -173,8 +179,9 @@ public sealed class DialogEngine
         _announced = question.Signature;
         Pending = question;
 
-        // Nur die Woerter freischalten, die auf DIESE Frage passen.
-        _voice.SetQuestionVocabulary(question.Vocabulary().Distinct().ToArray());
+        // Whisper auf genau diese Frage einstimmen -- allen voran die
+        // tatsaechlichen Standnummern, die zur Bauzeit niemand kennen konnte.
+        _voice.SetQuestionPrompt(question.RecognitionHint());
 
         var prompt = question.SpokenPrompt();
         Log?.Invoke($"GSX asks: {prompt}");
@@ -231,6 +238,20 @@ public sealed class DialogEngine
             // Steht eine Rueckfrage an, gilt die Antwort ihr -- und nur ihr.
             if (Pending is { } question)
             {
+                // Zwischen Loslassen der Sprechtaste und fertiger Umschrift
+                // kann GSX laengst eine neue Frage zeigen -- vor allem bei
+                // einem groesseren Whisper-Modell dauert die Umschrift
+                // spuerbar. Passt die jetzt offene Frage nicht mehr zu der,
+                // die beim Sprechen offen war, gilt die Antwort nicht mehr:
+                // sie auf die falsche, neue Frage anzuwenden waere schlimmer
+                // als sie zu verwerfen und erneut zu fragen.
+                if (question.Signature != _pendingSignatureAtListen)
+                {
+                    Log?.Invoke($"\"{text}\" was meant for an earlier question -- " +
+                                "GSX has moved on since, ignoring it.");
+                    return;
+                }
+
                 await AnswerAsync(question, text);
                 return;
             }
@@ -425,7 +446,7 @@ public sealed class DialogEngine
         Reply(MenuRules.Describe(question.Entries[index]));
 
         Pending = null;
-        _voice.SetQuestionVocabulary([]);
+        _voice.SetQuestionPrompt("");
 
         await _client.PickMenuAsync(index);
     }

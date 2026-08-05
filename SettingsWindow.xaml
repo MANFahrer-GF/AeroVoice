@@ -140,6 +140,20 @@
                          FontWeight="SemiBold" />
             </Grid>
 
+            <Grid Margin="0,0,0,12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="SpeechModelSizeLabel" VerticalAlignment="Center"
+                         TextWrapping="Wrap" Margin="0,0,10,0" />
+              <ComboBox x:Name="SpeechModelSizeBox" Grid.Column="1" Width="230"
+                        SelectionChanged="OnSpeechModelSizeChanged" />
+            </Grid>
+
+            <Button x:Name="DeleteUnusedModelsButton" HorizontalAlignment="Left" Margin="0,0,0,12"
+                    Click="OnDeleteUnusedModels" Visibility="Collapsed" />
+
             <ProgressBar x:Name="DownloadBar" Height="7" Minimum="0" Maximum="100"
                          Visibility="Collapsed" Margin="0,0,0,8" />
             <TextBlock x:Name="DownloadText" Style="{StaticResource Label}"

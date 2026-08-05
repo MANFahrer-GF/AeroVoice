@@ -31,13 +31,23 @@ public static class MenuRules
     /// <summary>
     /// Woerter, die in fast jedem Eintrag stehen und deshalb nichts
     /// unterscheiden. Als Stichwort waeren sie wertlos oder sogar gefaehrlich.
+    ///
+    /// "gate" und "parking" standen frueher mit hier drin -- die Annahme war,
+    /// sie kaemen in fast jedem Eintrag einer Standliste vor ("Gate 130",
+    /// "Gate 131", ...) und waeren dort wertlos. Das stimmt fuer reine
+    /// Standlisten (dort entscheidet ohnehin die Nummer ueber ResolveCode,
+    /// bevor die Stichwortsuche je zum Zug kommt), zerstoert aber das
+    /// GSX-Hauptmenue "Select Position", wo "Gate" und "Parking" selbst die
+    /// obersten, echten Kategorien sind ("Gate (47 suitable parkings)" vs.
+    /// "Parking (27 suitable parkings)") -- ohne die beiden Woerter als
+    /// Stichwort waren diese Eintraege ueberhaupt nicht mehr auseinanderzuhalten.
     /// </summary>
     private static readonly HashSet<string> Noise = new(StringComparer.OrdinalIgnoreCase)
     {
         "the", "and", "for", "with", "from", "this", "that",
         "pushback", "service", "services", "request",
         "manual", "stop", "max", "min", "select", "operate", "use",
-        "gate", "parking", "position", "airplane", "aircraft", "plane",
+        "position", "airplane", "aircraft", "plane",
 
         // Zweibuchstabige Fuellwoerter. Sie zaehlen erst, seit auch kurze
         // Woerter als Stichwort gelten -- ohne diese Liste wuerde ein "on"
@@ -47,12 +57,22 @@ public static class MenuRules
     };
 
     /// <summary>
-    /// Der Eintrag, wie er vorgelesen wird. Klammerzusaetze wie
-    /// "(manual stop, max 100 m)" fallen weg -- das will niemand hoeren.
+    /// Der Eintrag, wie er vorgelesen und mit Gesagtem verglichen wird.
+    ///
+    /// Entfernt werden nur Klammerzusaetze MIT Komma, wie "(manual stop,
+    /// max 100 m)" -- echte Nebensaechlichkeiten, die niemand hoeren will.
+    /// Kurze Klammerzusaetze OHNE Komma bleiben stehen: eine Auswertung
+    /// aller 187 lokal installierten Flughafenprofile (13.761 Push-Eintraege,
+    /// siehe WhisperEngine.Vocabulary) zeigte 143 Gates, an denen zwei
+    /// verschiedene Push-Positionen nur durch genau so einen kurzen
+    /// Klammerzusatz auseinanderzuhalten sind -- "N - (>West)" vs.
+    /// "N - (>East)", "Nose Right/Tail Left (RIGHT)" vs. "... (LEFT)".
+    /// Ohne diese Ausnahme waeren solche Paare fuer Whisper UND beim
+    /// Vorlesen ununterscheidbar geworden.
     /// </summary>
     public static string Describe(string entry)
     {
-        var cleaned = Regex.Replace(entry, @"\s*\([^)]*\)", "");
+        var cleaned = Regex.Replace(entry, @"\s*\([^),]*,[^)]*\)", "");
         cleaned = Regex.Replace(cleaned, @"\s{2,}", " ").Trim();
 
         return cleaned.Length > 0 ? cleaned : entry.Trim();
@@ -183,8 +203,16 @@ public static class MenuRules
         // aus Zahlen ("Gate 130", "A12", "25L"), und die stehen im Eintrag,
         // nicht an seiner Position. Ohne diesen Schritt wurde an einer solchen
         // Liste gar nichts erkannt: die Stichwortsuche sieht nur Buchstaben.
-        var code = ResolveCode(entries, disabled, spoken);
-        if (code >= 0) return code;
+        var codeMatches = ResolveCode(entries, disabled, spoken);
+        if (codeMatches.Count == 1) return codeMatches[0];
+
+        // Ein genannter Code kann mehrdeutig bleiben ("Z1" passt auf sechs
+        // Push-Positionen) -- die Stichwortsuche gleich danach entscheidet
+        // dann nur noch innerhalb dieser engeren Auswahl, statt ueber alle
+        // Eintraege. Wurde gar kein Code genannt, bleibt es bei allen.
+        var candidateIndices = codeMatches.Count > 1
+            ? (IReadOnlyList<int>)codeMatches
+            : Enumerable.Range(0, entries.Count).ToList();
 
         // Eine genannte Nummer schlaegt den Rest -- als Wort ODER als
         // Ziffer. Whisper schreibt Gesprochenes naemlich gern als Ziffer:
@@ -200,18 +228,30 @@ public static class MenuRules
         var words = Tokenize(spoken);
         if (words.Length == 0) return -1;
 
+        // Fuer den Fall, dass ein Eintrag einen eigenen Standbuchstaben hat
+        // ("Gate A"), gleich unten: der Buchstabe selbst ist fuer die
+        // Stichwortsuche unsichtbar (siehe SpokenWordsFor), "Gate" und
+        // "Gate A" teilen sich sonst identische Stichwoerter.
+        var spokenLetters = LetterCodesIn(spoken);
+
         var best = -1;
         var bestScore = 0;
         var bestCoverage = 0.0;
         var tie = false;
 
-        for (var i = 0; i < entries.Count; i++)
+        foreach (var i in candidateIndices)
         {
             if (IsDisabled(disabled, i)) continue;
 
             // Was gefaehrlich werden kann, wird nur ueber seine Nummer
             // gewaehlt -- nie auf ein zufaellig passendes Wort hin.
             if (NeedsDeliberateChoice(entries[i])) continue;
+
+            // Ein Eintrag mit eigenem Standbuchstaben ("Gate A", "Apron B")
+            // gewinnt nur, wenn genau der auch gesagt wurde -- sonst waere er
+            // von seinem buchstabenlosen Geschwister ("Gate") nie zu
+            // unterscheiden: beide teilen dieselben Stichwoerter.
+            if (LetterCodeOf(entries[i]) is { } letter && !spokenLetters.Contains(letter)) continue;
 
             var keywords = SpokenWordsFor(entries[i]).ToArray();
             if (keywords.Length == 0) continue;
@@ -485,66 +525,101 @@ public static class MenuRules
     }
 
     /// <summary>
-    /// Sucht den Eintrag ueber eine genannte Stand- oder Positionsnummer.
-    ///
-    /// Eine blosse Zahl reicht dafuer ausdruecklich NICHT. Gesagt werden muss
-    /// "gate 130" oder "stand A12" -- mit dem Wort davor. Sonst laesst sich
-    /// nicht mehr auseinanderhalten, ob "zwei" den zweiten Menuepunkt meint
-    /// oder den Stand mit der Nummer 2, und ein Missverstaendnis schickt das
-    /// Flugzeug an die falsche Position. Ohne das Wort bleibt es bei der
-    /// Menueposition.
+    /// Traegt die Mehrheit der Eintraege selbst eine Zahl ("Gate 130",
+    /// "Ramp 7")? Dann ist die Liste erkennbar eine Standliste, keine
+    /// gewoehnliche Auswahl -- siehe <see cref="ResolveCode"/>.
     /// </summary>
-    private static int ResolveCode(IReadOnlyList<string> entries,
-                                   IReadOnlyList<bool> disabled, string spoken)
+    private static bool LooksLikeCodedList(IReadOnlyList<string> entries) =>
+        entries.Count > 0 &&
+        entries.Count(e => CodesIn(Describe(e)).Length > 0) > entries.Count / 2;
+
+    /// <summary>
+    /// Grenzt die moeglichen Eintraege ueber eine genannte Stand- oder
+    /// Positionsnummer ein -- "gate 130", "stand A12", oder (an einer
+    /// erkennbaren Standliste, siehe <see cref="LooksLikeCodedList"/>) auch
+    /// eine blosse Zahl.
+    ///
+    /// Liefert nicht zwingend genau einen Treffer: "Z1" allein kann auf
+    /// mehrere Push-Positionen passen, die sich nur durch einen zusaetzlich
+    /// genannten Einzelbuchstaben unterscheiden ("Facing S Z1" vs.
+    /// "Facing N Z1") -- der schraenkt weiter ein, entscheidet aber nicht
+    /// zwingend allein (bleiben z. B. noch "Z1 Blue" und "Z1 Orange" uebrig,
+    /// macht das erst die anschliessende Stichwortsuche zu Ende, beschraenkt
+    /// auf genau diese engere Auswahl statt auf alle Eintraege). Leer, wenn
+    /// gar kein Code genannt wurde oder keiner passt -- dann entscheidet die
+    /// Stichwortsuche allein, ueber alle Eintraege.
+    /// </summary>
+    private static List<int> ResolveCode(IReadOnlyList<string> entries,
+                                         IReadOnlyList<bool> disabled, string spoken)
     {
-        if (!IsNamed(entries, spoken)) return -1;
+        // Ausdruecklich benannt ("gate 130") gilt immer. Ohne das Wort davor
+        // gilt eine Zahl nur dann noch als Standnummer, wenn die Liste
+        // erkennbar eine Standliste ist. Sonst bliebe eine blosse Zahl an
+        // einer langen Standliste leise eine falsche Menueposition, nur weil
+        // Whisper "gate"/"stand" unter Motorenlaerm verschluckt hat -- an
+        // einer kurzen, gewoehnlichen Auswahl (Pushback-Richtungen, Ja/Nein)
+        // bleibt es dagegen wie gehabt bei der Position.
+        if (!IsNamed(entries, spoken) && !LooksLikeCodedList(entries)) return [];
 
         var spokenCodes = CodesIn(spoken);
         var spokenLetters = LetterCodesIn(spoken);
-        if (spokenCodes.Length == 0 && spokenLetters.Length == 0) return -1;
+        if (spokenCodes.Length == 0 && spokenLetters.Length == 0) return [];
 
-        var found = -1;
+        var candidates = Enumerable.Range(0, entries.Count)
+            .Where(i => !IsDisabled(disabled, i) && !NeedsDeliberateChoice(entries[i]))
+            .ToList();
 
-        foreach (var code in spokenCodes)
+        if (spokenCodes.Length > 0)
         {
-            for (var i = 0; i < entries.Count; i++)
-            {
-                if (IsDisabled(disabled, i)) continue;
-                if (NeedsDeliberateChoice(entries[i])) continue;
-                if (!CodesIn(Describe(entries[i])).Contains(code)) continue;
+            candidates = candidates
+                .Where(i => spokenCodes.Any(code => CodesIn(Describe(entries[i])).Contains(code)))
+                .ToList();
 
-                if (found >= 0 && found != i) return -1;   // mehrdeutig
-                found = i;
-            }
+            if (candidates.Count == 0) return [];   // genannter Code kommt nirgends vor
         }
+
+        if (spokenLetters.Length == 0) return candidates;
 
         // Einzelne Standbuchstaben ("Apron A", "Apron B", ...). Ein einzelner
         // Buchstabe ist zu kurz, um als gewoehnliches Stichwort zu zaehlen --
         // ohne diesen eigenen Weg landeten "Apron A" bis "Apron U" alle unter
         // demselben Stichwort "apron" und liessen sich nicht auseinanderhalten.
-        foreach (var letter in spokenLetters)
-        {
-            for (var i = 0; i < entries.Count; i++)
-            {
-                if (IsDisabled(disabled, i)) continue;
-                if (NeedsDeliberateChoice(entries[i])) continue;
-                if (LetterCodeOf(entries[i]) != letter) continue;
+        // Endet ein Eintrag auf genau den genannten Buchstaben, ist das der
+        // eindeutigste aller Faelle und gilt unbedingt.
+        var byTrailingLetter = candidates
+            .Where(i => LetterCodeOf(entries[i]) is { } letter && spokenLetters.Contains(letter))
+            .ToList();
 
-                if (found >= 0 && found != i) return -1;   // mehrdeutig
-                found = i;
-            }
+        if (byTrailingLetter.Count > 0) return byTrailingLetter;
+
+        // Kein Eintrag ENDET auf den genannten Buchstaben -- aber vielleicht
+        // STEHT er mittendrin ("Facing S Z1"). Nur zum Einschraenken einer
+        // bereits per Code vorausgewaehlten Menge, nie als alleiniger Weg
+        // (ein einzelner Buchstabe irgendwo im Satz waere dafuer zu unspezifisch).
+        if (spokenCodes.Length > 0)
+        {
+            var narrowed = candidates
+                .Where(i => spokenLetters.Any(letter => LetterCodesIn(Describe(entries[i])).Contains(letter)))
+                .ToList();
+
+            if (narrowed.Count > 0) return narrowed;
         }
 
-        return found;
+        return candidates;
     }
 
+    // Der Buchstabe darf am Ende noch eine Klammer-Ergaenzung hinter sich
+    // haben -- "Gate A (1 suitable parkings)" ist genauso ein Standbuchstabe
+    // wie "Apron A", nur dass GSX hier eine Zaehl-Angabe anhaengt, die fuers
+    // Erkennen selbst keine Rolle spielt.
     private static readonly Regex TrailingLetter = new(
-        @"(?:^|\s)([A-Za-z])\s*$", RegexOptions.Compiled);
+        @"(?:^|\s)([A-Za-z])(?:\s*\([^)]*\))*\s*$", RegexOptions.Compiled);
 
     /// <summary>
-    /// Der einzelne Buchstabe, mit dem ein Eintrag endet -- "Apron A" ergibt
-    /// "a". Null, wenn der Eintrag nicht auf genau einen frei stehenden
-    /// Buchstaben endet (also fast immer).
+    /// Der einzelne Buchstabe, mit dem ein Eintrag endet -- "Apron A" und
+    /// "Gate A (1 suitable parkings)" ergeben beide "a". Null, wenn der
+    /// Eintrag (bis auf eine etwaige Klammer-Ergaenzung am Schluss) nicht auf
+    /// genau einen frei stehenden Buchstaben endet (also fast immer).
     /// </summary>
     private static string? LetterCodeOf(string entry)
     {

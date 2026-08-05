@@ -138,23 +138,29 @@ public sealed class Question
     private static string Capitalize(string word) =>
         word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
 
-    /// <summary>Alle Woerter, die als Antwort auf diese Frage gelten.</summary>
-    public IEnumerable<string> Vocabulary()
+    /// <summary>
+    /// Die waehlbaren Eintraege im Klartext -- gedacht als Whisper-Prompt, damit
+    /// die Spracherkennung genau die Woerter bevorzugt hoert, die gerade als
+    /// Antwort infrage kommen (allen voran Standnummern, die zur Bauzeit
+    /// niemand kennen konnte).
+    ///
+    /// Anders als <see cref="SpokenPrompt"/> faellt hier keine lange Liste weg:
+    /// vorgelesen wird nur eine Kurzfassung, aber HOEREN soll Whisper jede
+    /// moegliche Standnummer, auch die nicht vorgelesenen. Leer, wenn nichts
+    /// waehlbar ist.
+    /// </summary>
+    public string RecognitionHint()
     {
-        for (var i = 0; i < Entries.Count && i < MenuRules.Numbers.Length; i++)
+        var texts = new List<string>();
+
+        for (var i = 0; i < Entries.Count; i++)
         {
             if (i < Disabled.Count && Disabled[i]) continue;
 
-            yield return MenuRules.Numbers[i];
-            yield return "number " + MenuRules.Numbers[i];
-
-            // Stichwoerter nur fuer harmlose Eintraege. Was gefaehrlich werden
-            // kann, waehlt man ueber seine Nummer -- bewusst und nicht aus
-            // Versehen.
-            if (MenuRules.NeedsDeliberateChoice(Entries[i])) continue;
-
-            foreach (var word in MenuRules.SpokenWordsFor(Entries[i]))
-                yield return word;
+            var text = MenuRules.Describe(Entries[i]);
+            if (text.Length > 0) texts.Add(text);
         }
+
+        return string.Join(". ", texts);
     }
 }

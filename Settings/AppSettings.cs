@@ -146,6 +146,14 @@ public sealed class AppSettings
     /// </summary>
     public bool CheckForUpdates { get; set; } = true;
 
+    /// <summary>
+    /// Welche Groesse des Whisper-Spracherkennungsmodells verwendet wird --
+    /// "tiny", "base" oder "small", siehe <see cref="Setup.ModelInstaller.WhisperModels"/>.
+    /// Vorgabe "base": guter Mittelweg zwischen Erkennungsguete und
+    /// Downloadgroesse.
+    /// </summary>
+    public string WhisperModelSize { get; set; } = "base";
+
     // ------------------------------------------------------------- Ablage
 
     private static string FilePath => Path.Combine(

@@ -88,7 +88,9 @@ public partial class SettingsWindow : Window
         SetupIntro.Text = Texts.Get("setupIntro");
         VoiceModelLabel.Text = Texts.Get("voiceModel");
         SpeechModelLabel.Text = Texts.Get("speechModel");
+        SpeechModelSizeLabel.Text = Texts.Get("speechModelSize");
         DownloadButton.Content = Texts.Get("download");
+        DeleteUnusedModelsButton.Content = Texts.Get("deleteUnusedModels");
 
         SaveButton.Content = Texts.Get("save");
         CancelButton.Content = Texts.Get("cancel");
@@ -117,9 +119,51 @@ public partial class SettingsWindow : Window
 
         ShowControllers();
         LoadMicrophones();
+        LoadModelSizeOptions();
         UpdateModelState();
 
         _loading = false;
+    }
+
+    /// <summary>
+    /// Fuellt die Auswahl der Whisper-Modellgroesse aus <see cref="ModelInstaller.WhisperModels"/>
+    /// -- eine einzige Quelle fuer Groessen und Vorgabe, statt sie ein zweites
+    /// Mal im XAML zu pflegen. Die Beschriftung kommt aus <see cref="Texts"/>,
+    /// wie jeder andere UI-Text auch.
+    /// </summary>
+    private void LoadModelSizeOptions()
+    {
+        SpeechModelSizeBox.Items.Clear();
+
+        foreach (var model in ModelInstaller.WhisperModels)
+            SpeechModelSizeBox.Items.Add(new ComboBoxItem { Content = ModelSizeText(model.Key), Tag = model.Key });
+
+        var index = Array.FindIndex(ModelInstaller.WhisperModels, m => m.Key == _settings.WhisperModelSize);
+        SpeechModelSizeBox.SelectedIndex = index >= 0 ? index : 1;   // "base" als Ausweichwert
+    }
+
+    private static string ModelSizeText(string key) => Texts.Get(key switch
+    {
+        "tiny" => "modelSizeTiny",
+        "small" => "modelSizeSmall",
+        _ => "modelSizeBase"
+    });
+
+    private string SelectedModelKey() =>
+        (SpeechModelSizeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? _settings.WhisperModelSize;
+
+    /// <summary>
+    /// Dateinamen, die beim Aufraeumen NICHT geloescht werden duerfen: die in
+    /// den Einstellungen gewaehlte Groesse, UND die Groesse, die Whisper
+    /// gerade tatsaechlich geladen hat -- die koennen auseinanderfallen, wenn
+    /// die neu gewaehlte Groesse noch gar nicht heruntergeladen wurde.
+    /// </summary>
+    private IEnumerable<string> ModelFileNamesToKeep()
+    {
+        yield return ModelInstaller.ModelFor(SelectedModelKey()).FileName;
+
+        var active = _speech?.ActiveWhisperModelName;
+        if (!string.IsNullOrEmpty(active)) yield return active + ".bin";
     }
 
     /// <summary>
@@ -266,6 +310,33 @@ public partial class SettingsWindow : Window
     private void OnOpenSound(object sender, RoutedEventArgs e) => _speech?.OpenSoundSettings();
 
     /// <summary>
+    /// Wird sofort gespeichert, statt auf den Speichern-Knopf zu warten --
+    /// genau wie bei der Mikrofonwahl (<see cref="OnMicChanged"/>): der
+    /// Download-Knopf gleich darunter muss ab jetzt die neu gewaehlte Groesse
+    /// meinen, nicht die zuletzt gespeicherte.
+    ///
+    /// Liegt die neu gewaehlte Groesse schon auf der Platte (z. B. zurueck zu
+    /// einer vorher schon geladenen Groesse gewechselt), wird sofort
+    /// umgeschaltet -- ohne Neustart, aus demselben Grund wie beim
+    /// Modell-Download selbst.
+    /// </summary>
+    private void OnSpeechModelSizeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+
+        var key = SelectedModelKey();
+        if (key == _settings.WhisperModelSize) return;
+
+        _settings.WhisperModelSize = key;
+        _settings.Save();
+
+        UpdateModelState();
+
+        if (ModelInstaller.HasSpeech(key))
+            _speech?.Reload();
+    }
+
+    /// <summary>
     /// Stoesst dieselbe Pruefung an, die auch beim Start still im Hintergrund
     /// laeuft -- nur eben auf Wunsch und mit sichtbarem Ergebnis, auch wenn
     /// nichts Neues da ist. Die eigentliche Arbeit (pruefen, laden, Badge
@@ -304,7 +375,7 @@ public partial class SettingsWindow : Window
             DownloadBar.Value = p.Percent;
         });
 
-        var ok = await ModelInstaller.InstallAsync(progress);
+        var ok = await ModelInstaller.InstallAsync(SelectedModelKey(), progress);
 
         DownloadBar.Visibility = Visibility.Collapsed;
         DownloadText.Text = ok ? Texts.Get("setupDone") : DownloadText.Text;
@@ -324,19 +395,49 @@ public partial class SettingsWindow : Window
 
     private void UpdateModelState()
     {
+        var hasSpeech = ModelInstaller.HasSpeech(SelectedModelKey());
+
         VoiceModelState.Text = ModelInstaller.HasVoice
             ? Texts.Get("installed") : Texts.Get("missing");
 
-        SpeechModelState.Text = ModelInstaller.HasSpeech
+        SpeechModelState.Text = hasSpeech
             ? Texts.Get("installed") : Texts.Get("missing");
 
         VoiceModelState.Foreground = (System.Windows.Media.Brush)FindResource(
             ModelInstaller.HasVoice ? "Done" : "Running");
 
         SpeechModelState.Foreground = (System.Windows.Media.Brush)FindResource(
-            ModelInstaller.HasSpeech ? "Done" : "Running");
+            hasSpeech ? "Done" : "Running");
 
-        DownloadButton.IsEnabled = !ModelInstaller.HasVoice || !ModelInstaller.HasSpeech;
+        DownloadButton.IsEnabled = !ModelInstaller.HasVoice || !hasSpeech;
+
+        DeleteUnusedModelsButton.Visibility =
+            ModelInstaller.UnusedSpeechModelsBytes(ModelFileNamesToKeep()) > 0
+                ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Bis zu drei Modellgroessen liessen sich sonst anhaeufen, sobald jemand
+    /// mehrere ausprobiert -- genau das Gegenteil von "mit dem Speicher
+    /// haushalten". Geloescht wird nur, was weder die gewaehlte noch die
+    /// gerade tatsaechlich geladene Groesse ist (siehe <see cref="ModelFileNamesToKeep"/>),
+    /// die laufende Spracherkennung kann also nie mitten drin den Boden unter
+    /// den Fuessen verlieren.
+    /// </summary>
+    private void OnDeleteUnusedModels(object sender, RoutedEventArgs e)
+    {
+        var keep = ModelFileNamesToKeep().ToArray();
+        var bytes = ModelInstaller.UnusedSpeechModelsBytes(keep);
+        if (bytes == 0) return;
+
+        var confirmed = MessageBox.Show(
+            string.Format(Texts.Get("deleteUnusedModelsConfirm"), bytes / 1_000_000),
+            Texts.Get("deleteUnusedModels"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+        if (!confirmed) return;
+
+        ModelInstaller.DeleteUnusedSpeechModels(keep);
+        UpdateModelState();
     }
 
     private void OnSave(object sender, RoutedEventArgs e)

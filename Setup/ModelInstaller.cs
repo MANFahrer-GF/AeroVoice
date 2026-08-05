@@ -1,8 +1,22 @@
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Net.Http;
 
 namespace GsxVoice.Setup;
+
+/// <summary>
+/// Eine waehlbare Groesse des Whisper-Spracherkennungsmodells.
+///
+/// Der Dateiname entspricht bewusst genau dem offiziellen ggml-Namen: eine
+/// bereits vorhandene "ggml-base.en.bin" aus einer aelteren AeroVoice-Version
+/// wird so ohne erneuten Download automatisch als "base" erkannt.
+///
+/// Keine Anzeigebeschriftung hier -- die braucht beide Sprachen und steht
+/// deshalb in <see cref="GsxVoice.Ui.Texts"/> ("modelSizeTiny" usw.), wie
+/// jeder andere UI-Text auch.
+/// </summary>
+public sealed record WhisperModel(string Key, string Url, string FileName, long MinBytes);
 
 /// <summary>
 /// Laedt Stimme und Spracherkennung einmalig herunter.
@@ -23,8 +37,30 @@ public static class ModelInstaller
     private const string VoiceModel =
         "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx";
 
-    private const string SpeechModel =
-        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin";
+    /// <summary>
+    /// Die waehlbaren Groessen des Spracherkennungsmodells -- ein Kompromiss
+    /// zwischen Erkennungsguete und Downloadgroesse (und damit Speicherplatz),
+    /// den die Person selbst entscheiden soll, nicht das Programm.
+    /// "base" ist seit jeher die Vorgabe.
+    /// </summary>
+    public static readonly WhisperModel[] WhisperModels =
+    [
+        new("tiny",
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin",
+            "ggml-tiny.en.bin", 30_000_000),
+
+        new("base",
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
+            "ggml-base.en.bin", 50_000_000),
+
+        new("small",
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin",
+            "ggml-small.en.bin", 300_000_000),
+    ];
+
+    /// <summary>Die Modellbeschreibung zu einem Schluessel. Unbekannt/leer faellt auf "base" zurueck.</summary>
+    public static WhisperModel ModelFor(string key) =>
+        WhisperModels.FirstOrDefault(m => m.Key == key) ?? WhisperModels[1];
 
     private static string BaseDirectory =>
         Path.GetDirectoryName(Environment.ProcessPath) ?? Directory.GetCurrentDirectory();
@@ -32,12 +68,11 @@ public static class ModelInstaller
     private static string PiperFolder => Path.Combine(BaseDirectory, "piper");
     private static string WhisperFolder => Path.Combine(BaseDirectory, "whisper");
 
-    // Dieselben Schwellen wie unten bei den Downloads (siehe DownloadAsync-Aufrufe).
-    // Muessen uebereinstimmen: sonst haelt eine Datei, die "vorhanden genug zum
+    // Dieselbe Schwelle wie unten beim Download (siehe DownloadAsync-Aufruf).
+    // Muss uebereinstimmen: sonst haelt eine Datei, die "vorhanden genug zum
     // Ueberspringen" ist, aber unter der "installiert"-Schwelle liegt, den
     // Download-Knopf fuer immer in einem Zustand fest, der sich nicht behebt.
     private const long MinVoiceModelBytes = 10_000_000;
-    private const long MinSpeechModelBytes = 50_000_000;
 
     /// <summary>Ist die Stimme vollstaendig vorhanden?</summary>
     public static bool HasVoice =>
@@ -46,14 +81,54 @@ public static class ModelInstaller
         Directory.EnumerateFiles(PiperFolder, "*.onnx", SearchOption.AllDirectories)
             .Any(f => new FileInfo(f).Length > MinVoiceModelBytes);
 
-    /// <summary>Ist das Spracherkennungsmodell da?</summary>
-    public static bool HasSpeech =>
-        Directory.Exists(WhisperFolder) &&
-        Directory.EnumerateFiles(WhisperFolder, "*.bin", SearchOption.AllDirectories)
-            .Any(f => new FileInfo(f).Length > MinSpeechModelBytes);
+    /// <summary>Ist genau die gewaehlte Groesse des Spracherkennungsmodells vorhanden?</summary>
+    public static bool HasSpeech(string whisperModelKey)
+    {
+        var model = ModelFor(whisperModelKey);
+        var path = Path.Combine(WhisperFolder, model.FileName);
+
+        return File.Exists(path) && new FileInfo(path).Length > model.MinBytes;
+    }
+
+    /// <summary>
+    /// Wie viele Bytes belegen heruntergeladene Spracherkennungsmodelle, die
+    /// NICHT in <paramref name="keepFileNames"/> stehen?
+    ///
+    /// Absichtlich eine Liste von Dateinamen statt nur des einen ausgewaehlten
+    /// Schluessels: wer die Groesse in den Einstellungen wechselt, bevor die
+    /// neue heruntergeladen ist, hoert noch mit der alten zu -- genau die darf
+    /// dann nicht als "ungenutzt" durchgehen, nur weil sie nicht mehr die
+    /// gewaehlte ist.
+    /// </summary>
+    public static long UnusedSpeechModelsBytes(IEnumerable<string> keepFileNames)
+    {
+        if (!Directory.Exists(WhisperFolder)) return 0;
+
+        var keep = new HashSet<string>(keepFileNames, StringComparer.OrdinalIgnoreCase);
+
+        return Directory.EnumerateFiles(WhisperFolder, "*.bin", SearchOption.AllDirectories)
+            .Where(f => !keep.Contains(Path.GetFileName(f)))
+            .Sum(f => new FileInfo(f).Length);
+    }
+
+    /// <summary>Loescht alle heruntergeladenen Spracherkennungsmodelle ausser den geschuetzten.</summary>
+    public static void DeleteUnusedSpeechModels(IEnumerable<string> keepFileNames)
+    {
+        if (!Directory.Exists(WhisperFolder)) return;
+
+        var keep = new HashSet<string>(keepFileNames, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var file in Directory.EnumerateFiles(WhisperFolder, "*.bin", SearchOption.AllDirectories))
+        {
+            if (keep.Contains(Path.GetFileName(file))) continue;
+
+            try { File.Delete(file); } catch (Exception) { /* egal -- naechster Versuch spaeter */ }
+        }
+    }
 
     /// <summary>Laedt, was fehlt. Meldet Fortschritt in Prozent je Schritt.</summary>
-    public static async Task<bool> InstallAsync(IProgress<(string What, double Percent)> progress)
+    public static async Task<bool> InstallAsync(string whisperModelKey,
+                                                IProgress<(string What, double Percent)> progress)
     {
         try
         {
@@ -81,16 +156,18 @@ public static class ModelInstaller
                     minSize: 10);
             }
 
-            if (!HasSpeech)
+            if (!HasSpeech(whisperModelKey))
             {
                 Directory.CreateDirectory(WhisperFolder);
 
-                await DownloadAsync(http, SpeechModel,
-                    Path.Combine(WhisperFolder, "ggml-base.en.bin"), "Whisper", progress,
-                    minSize: MinSpeechModelBytes);
+                var model = ModelFor(whisperModelKey);
+
+                await DownloadAsync(http, model.Url,
+                    Path.Combine(WhisperFolder, model.FileName), "Whisper", progress,
+                    minSize: model.MinBytes);
             }
 
-            return HasVoice && HasSpeech;
+            return HasVoice && HasSpeech(whisperModelKey);
         }
         catch (Exception ex)
         {

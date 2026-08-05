@@ -117,18 +117,31 @@ public static class Texts
 
         // Einrichtung
         ["setup"] = ("Einrichtung", "Setup"),
-        ["setupIntro"] = ("Für Stimme und Spracherkennung werden einmalig zwei Modelle geladen. " +
-                          "Zusammen etwa 220 MB. Danach läuft alles ohne Internet.",
-                          "Voice output and recognition need two models, downloaded once. " +
-                          "About 220 MB together. Afterwards everything runs offline."),
+        ["setupIntro"] = ("Für Stimme und Spracherkennung werden einmalig ein paar Modelle geladen -- " +
+                          "wie viel genau, hängt von der unten gewählten Erkennungsgröße ab. " +
+                          "Danach läuft alles ohne Internet.",
+                          "Voice output and recognition need a few models, downloaded once -- " +
+                          "how much depends on the recognition size chosen below. " +
+                          "Everything runs offline afterwards."),
         ["download"] = ("Jetzt laden", "Download now"),
         ["installed"] = ("vorhanden", "installed"),
         ["missing"] = ("fehlt", "missing"),
         ["downloading"] = ("wird geladen ...", "downloading ..."),
-        ["setupDone"] = ("Fertig. Bitte das Programm neu starten.",
-                         "Done. Please restart the program."),
+        ["setupDone"] = ("Fertig -- einsatzbereit.", "Done -- ready to use."),
         ["voiceModel"] = ("Stimme (Piper)", "Voice (Piper)"),
         ["speechModel"] = ("Spracherkennung (Whisper)", "Speech recognition (Whisper)"),
+        ["speechModelSize"] = ("Größe des Spracherkennungsmodells", "Speech recognition model size"),
+        ["deleteUnusedModels"] = ("Nicht genutzte Modelle löschen", "Delete unused models"),
+        ["deleteUnusedModelsConfirm"] = ("{0} MB durch nicht mehr genutzte Spracherkennungsmodelle belegt. Jetzt löschen?",
+                                         "{0} MB used by speech recognition models no longer needed. Delete now?"),
+
+        // Groessen des Spracherkennungsmodells (siehe ModelInstaller.WhisperModels)
+        ["modelSizeTiny"] = ("Tiny — am schnellsten, am ungenauesten (~75 MB)",
+                             "Tiny — fastest, least accurate (~75 MB)"),
+        ["modelSizeBase"] = ("Base — ausgewogen, Standard (~140 MB)",
+                             "Base — balanced, default (~140 MB)"),
+        ["modelSizeSmall"] = ("Small — am genauesten, am größten (~460 MB)",
+                              "Small — most accurate, largest (~460 MB)"),
 
         // Hinweise
         ["toolbarHint"] = ("GSX zeigt Menüs nur, wenn sein Symbol in der MSFS-Werkzeugleiste " +

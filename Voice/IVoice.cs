@@ -17,6 +17,15 @@ public interface IVoice : IDisposable
     /// <summary>Ein erkanntes Kommando.</summary>
     event Action<string>? Heard;
 
+    /// <summary>
+    /// Feuert genau dann, wenn die Sprechtaste losgelassen wurde und die
+    /// Umschrift beginnt -- der Zeitpunkt, an dem sich merken laesst, welche
+    /// Frage gerade offen war. Bis <see cref="Heard"/> feuert, vergeht
+    /// messbare Zeit (Umschrift braucht ihre Zeit, je nach Modellgroesse
+    /// mehr); GSX kann in der Zwischenzeit laengst eine neue Frage zeigen.
+    /// </summary>
+    event Action? Transcribing;
+
     /// <summary>Diagnosemeldungen.</summary>
     event Action<string>? Log;
 
@@ -50,10 +59,12 @@ public interface IVoice : IDisposable
     void OpenSoundSettings();
 
     /// <summary>
-    /// Setzt die Woerter, die zusaetzlich zu den Grundkommandos gerade erlaubt
-    /// sind -- naemlich die Antworten auf die offene Rueckfrage.
+    /// Stimmt die Spracherkennung auf die Eintraege der gerade offenen
+    /// GSX-Rueckfrage ein -- im Klartext, z. B. die tatsaechlichen
+    /// Standnummern am aktuellen Flughafen. Leerer Text setzt auf den
+    /// Grundwortschatz allein zurueck.
     /// </summary>
-    void SetQuestionVocabulary(IEnumerable<string> words);
+    void SetQuestionPrompt(string questionHint);
 }
 
 /// <summary>Tut nichts. Fuer Systeme ohne Sprachunterstuetzung.</summary>
@@ -63,11 +74,12 @@ public sealed class NullVoice : IVoice
     public bool CanListen => false;
 
     public event Action<string>? Heard;
+    public event Action? Transcribing;
     public event Action<string>? Log;
 
     public void Start(IEnumerable<string> baseVocabulary)
     {
-        _ = Heard;   // nur damit der Compiler nicht ueber ungenutzte Ereignisse klagt
+        _ = Heard; _ = Transcribing;   // nur damit der Compiler nicht ueber ungenutzte Ereignisse klagt
         Log?.Invoke("Speech is not available on this system.");
     }
 
@@ -81,7 +93,7 @@ public sealed class NullVoice : IVoice
     public void Say(string text) { }
     public void StopSpeaking() { }
     public bool SayTest() { Log?.Invoke("No speech output on this system."); return false; }
-    public void SetQuestionVocabulary(IEnumerable<string> words) { }
+    public void SetQuestionPrompt(string questionHint) { }
     public void Dispose() { }
 }
 
