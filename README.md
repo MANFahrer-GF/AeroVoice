@@ -13,18 +13,25 @@ learning and reference — see [`URHEBERRECHT.md`](URHEBERRECHT.md) for the term
 
 ## Features
 
-- **Push-to-talk voice control** — hold the key, speak, release.
+- **Push-to-talk voice control** — hold the key, speak, release. Bind it to a single
+  keyboard key/joystick button, or a modifier combo like Ctrl+Shift+X if your keys are
+  already taken by other add-ons — same for the GSX-menu key.
 - **GSX menus read aloud**, including every available option.
-- **Flexible recognition** — spoken option name, spoken number, or letter/NATO codes
-  for stand and apron positions ("Apron Delta", "Stand D12").
+- **Flexible, context-aware recognition** — spoken option name, spoken number, or
+  letter/NATO codes for stand and apron positions ("Apron Delta", "Stand D12"). Whisper
+  gets the current airport's actual live menu entries as extra context, not just a
+  fixed example list.
+- **Choice of recognition model size** (Tiny/Base/Small) in Settings — trade download
+  size against accuracy, with a one-click way to remove a size you're no longer using.
 - **Live ground-services overview** with progress bars.
 - **GSX on-screen messages** mirrored into the app, kept legible longer than in the sim.
 - **Bilingual UI (DE/EN)** — spoken commands are always English, exactly like GSX expects.
 - **Fully offline** — speech recognition ([Whisper.net](https://github.com/sandrohanea/whisper.net))
   and speech output ([Piper](https://github.com/rhasspy/piper)) both run locally. No
   account, no cloud, no telemetry.
-- **Self-updating** — checks GitHub Releases on startup and offers to install a newer
-  version when one is found (see [`Update/UpdateChecker.cs`](Update/UpdateChecker.cs)).
+- **Self-updating** — checks GitHub Releases on startup (or on demand via Settings) and
+  offers to install a newer version when one is found (see
+  [`Update/UpdateChecker.cs`](Update/UpdateChecker.cs)).
 
 ## Requirements
 
@@ -105,6 +112,12 @@ werden automatisch vorgelesen und die gesprochene Antwort wird erkannt und an GS
 weitergegeben — alles läuft lokal auf dem eigenen Rechner, ohne Internet, Konto oder
 Cloud (bis auf den einmaligen Download der Sprachmodelle und die Prüfung auf neue
 Versionen).
+
+Sprechtaste und GSX-Menütaste lassen sich auch als Tastenkombination belegen (z. B.
+Strg+Umschalt+X), falls die Einzeltasten schon anderweitig vergeben sind. Die
+Spracherkennung bekommt außerdem live die tatsächlichen Menüpunkte des aktuellen
+Flughafens als Kontext — die Größe des Erkennungsmodells (Tiny/Base/Small) lässt sich
+in den Einstellungen frei wählen.
 
 **Voraussetzungen:** Windows 10/11 64-Bit, MSFS 2020 oder 2024, GSX Pro (zwingend
 erforderlich), ein Mikrofon, eine freie Sprechtaste (Joystick-Button oder Tastatur).
