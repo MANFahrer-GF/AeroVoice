@@ -241,7 +241,7 @@ public partial class SettingsWindow : Window
         _captureIsMenuKey = forMenuKey;
 
         _capture?.Dispose();
-        _capture = new PushToTalk(new PushToTalk.KeyBinding(TalkKeyKind.Keyboard, 0, 0, ""));
+        _capture = new PushToTalk(new PushToTalk.KeyBinding(TalkKeyKind.Keyboard, 0, KeyModifiers.None, 0, ""));
         _capture.Captured += OnCaptured;
         _capture.BeginCapture();
 
@@ -249,7 +249,7 @@ public partial class SettingsWindow : Window
         else TalkValue.Text = Texts.Get("pressNow");
     }
 
-    private void OnCaptured(TalkKeyKind kind, int code, string device, string label)
+    private void OnCaptured(TalkKeyKind kind, int code, KeyModifiers modifiers, string device, string label)
     {
         Dispatcher.Invoke(() =>
         {
@@ -258,6 +258,7 @@ public partial class SettingsWindow : Window
                 _settings.MenuKind = kind;
                 _settings.MenuDevice = device;
                 _settings.MenuLabel = label;
+                _settings.MenuModifiers = modifiers;
 
                 if (kind == TalkKeyKind.Keyboard) _settings.MenuKey = code;
                 else _settings.MenuButton = code;
@@ -269,6 +270,7 @@ public partial class SettingsWindow : Window
                 _settings.TalkKind = kind;
                 _settings.TalkDevice = device;
                 _settings.TalkLabel = label;
+                _settings.TalkModifiers = modifiers;
 
                 if (kind == TalkKeyKind.Keyboard) _settings.TalkKey = code;
                 else _settings.TalkButton = code;
@@ -289,6 +291,7 @@ public partial class SettingsWindow : Window
     private void OnClearMenuKey(object sender, RoutedEventArgs e)
     {
         _settings.MenuKey = 0;
+        _settings.MenuModifiers = KeyModifiers.None;
         _settings.MenuButton = 0;
         _settings.MenuDevice = "";
         _settings.MenuLabel = "";

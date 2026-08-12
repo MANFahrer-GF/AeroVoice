@@ -148,7 +148,8 @@ public partial class MainWindow : Window
         if (_settings.MenuKey <= 0 && _settings.MenuKind == TalkKeyKind.Keyboard) return;
 
         _menuKey = new PushToTalk(new PushToTalk.KeyBinding(
-            _settings.MenuKind, _settings.MenuKey, _settings.MenuButton, _settings.MenuDevice));
+            _settings.MenuKind, _settings.MenuKey, _settings.MenuModifiers,
+            _settings.MenuButton, _settings.MenuDevice));
 
         _menuKey.Changed += held =>
         {

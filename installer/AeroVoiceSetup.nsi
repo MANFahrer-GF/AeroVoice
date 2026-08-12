@@ -17,12 +17,12 @@ RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\AeroVoice"
 InstallDirRegKey HKCU "Software\AeroVoice" "InstallDir"
 
-VIProductVersion "1.1.0.0"
+VIProductVersion "1.2.0.0"
 VIAddVersionKey "ProductName"     "AeroVoice"
 VIAddVersionKey "CompanyName"     "Thomas Kant, Gifhorn"
 VIAddVersionKey "LegalCopyright"  "(C) 2026 Thomas Kant, Gifhorn"
 VIAddVersionKey "FileDescription" "AeroVoice Setup"
-VIAddVersionKey "FileVersion"     "1.1.0.0"
+VIAddVersionKey "FileVersion"     "1.2.0.0"
 
 ; ------------------------------------------------------------------ Optik
 !define MUI_ABORTWARNING
@@ -81,7 +81,7 @@ Section "AeroVoice" SecMain
   WriteRegStr   HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AeroVoice" "UninstallString" "$INSTDIR\Uninstall.exe"
   WriteRegStr   HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AeroVoice" "InstallLocation" "$INSTDIR"
   WriteRegStr   HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AeroVoice" "Publisher"       "Thomas Kant"
-  WriteRegStr   HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AeroVoice" "DisplayVersion"  "1.1.0"
+  WriteRegStr   HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AeroVoice" "DisplayVersion"  "1.2.0"
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AeroVoice" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AeroVoice" "NoRepair" 1
 SectionEnd

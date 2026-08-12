@@ -84,6 +84,7 @@ public sealed class PushToTalk : IDisposable
 
     private TalkKeyKind _kind;
     private int _key;
+    private KeyModifiers _modifiers;
     private int _button;
     private string _device = "";
 
@@ -97,9 +98,11 @@ public sealed class PushToTalk : IDisposable
 
     /// <summary>
     /// Waehrend des Neubelegens: meldet die erste erkannte Betaetigung.
-    /// Die Werte passen unmittelbar in die Einstellungen.
+    /// Die Werte passen unmittelbar in die Einstellungen. Modifiers ist bei
+    /// einem Joystick-Knopf immer <see cref="KeyModifiers.None"/> -- ein
+    /// Knopf kennt keine Umschalttasten.
     /// </summary>
-    public event Action<TalkKeyKind, int, string, string>? Captured;
+    public event Action<TalkKeyKind, int, KeyModifiers, string, string>? Captured;
 
     /// <summary>Lauscht gerade auf eine neue Belegung?</summary>
     public bool IsCapturing { get; private set; }
@@ -139,17 +142,18 @@ public sealed class PushToTalk : IDisposable
     }
 
     /// <summary>Eine Belegung, losgeloest von den Einstellungen.</summary>
-    public sealed record KeyBinding(TalkKeyKind Kind, int Key, int Button, string Device);
+    public sealed record KeyBinding(TalkKeyKind Kind, int Key, KeyModifiers Modifiers, int Button, string Device);
 
     /// <summary>Uebernimmt eine geaenderte Belegung ohne Neustart.</summary>
     public void Apply(AppSettings settings) =>
-        Apply(new KeyBinding(settings.TalkKind, settings.TalkKey,
+        Apply(new KeyBinding(settings.TalkKind, settings.TalkKey, settings.TalkModifiers,
                              settings.TalkButton, settings.TalkDevice));
 
     public void Apply(KeyBinding binding)
     {
         _kind = binding.Kind;
         _key = binding.Key;
+        _modifiers = binding.Modifiers;
         _button = binding.Button;
         _device = binding.Device;
     }
@@ -162,6 +166,12 @@ public sealed class PushToTalk : IDisposable
     private readonly int[] _baselineButtons = new int[MaxDevices];
     private readonly bool[] _baselineKeys = new bool[256];
 
+    // Eine Umschalttaste (links/rechts Strg/Umschalt/Alt), die fuer sich
+    // allein gedrueckt wurde und noch darauf wartet, ob eine zweite Taste
+    // dazukommt (dann wird daraus eine Kombination) oder ob sie zuerst
+    // losgelassen wird (dann gilt sie allein als Belegung). -1 = keine.
+    private int _armedModifierCode = -1;
+
     /// <summary>Beginnt, auf eine neue Belegung zu warten.</summary>
     public void BeginCapture()
     {
@@ -171,6 +181,7 @@ public sealed class PushToTalk : IDisposable
         for (var code = 0; code < 256; code++)
             _baselineKeys[code] = (GetAsyncKeyState(code) & 0x8000) != 0;
 
+        _armedModifierCode = -1;
         IsCapturing = true;
     }
 
@@ -231,8 +242,28 @@ public sealed class PushToTalk : IDisposable
         Changed?.Invoke(held);
     }
 
-    /// <summary>Das oberste Bit sagt: Taste ist im Moment unten.</summary>
-    private bool KeyHeld() => _key > 0 && (GetAsyncKeyState(_key) & 0x8000) != 0;
+    /// <summary>
+    /// Das oberste Bit sagt: Taste ist im Moment unten -- bei einer
+    /// Kombination muessen mindestens die geforderten Zusatztasten dabei
+    /// sein, nicht exakt nur die. Bewusst keine Gleichheit: sonst wuerde eine
+    /// ganz gewoehnliche, unbelegte Sprechtaste ("V" ohne Zusatz) ploetzlich
+    /// nicht mehr ausloesen, sobald zufaellig noch irgendeine Umschalttaste
+    /// mit unten ist (Hand am HOTAS-Knopf, der Strg ausloest, o. Ae.) --
+    /// eine Verschlechterung fuer jede bestehende einfache Belegung.
+    /// </summary>
+    private bool KeyHeld() => _key > 0 && IsDown(_key) && CurrentModifiers().HasFlag(_modifiers);
+
+    private static bool IsDown(int virtualKey) => (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
+
+    /// <summary>Welche Umschalttasten sind gerade unten -- unabhaengig von links/rechts.</summary>
+    private static KeyModifiers CurrentModifiers()
+    {
+        var modifiers = KeyModifiers.None;
+        if (IsDown(0x11)) modifiers |= KeyModifiers.Ctrl;
+        if (IsDown(0x10)) modifiers |= KeyModifiers.Shift;
+        if (IsDown(0x12)) modifiers |= KeyModifiers.Alt;
+        return modifiers;
+    }
 
     private bool ButtonHeld()
     {
@@ -315,6 +346,15 @@ public sealed class PushToTalk : IDisposable
 
     // ------------------------------------------------------------ Belegen
 
+    // Links/rechts Strg, Umschalt, Alt -- die einzigen Codes, die als
+    // Zusatztaste einer Kombination zaehlen, nie als deren Hauptaste. Die
+    // generischen Codes (0x10/0x11/0x12, "irgendein Strg") tauchen absichtlich
+    // nicht mit auf: fuer eine ALLEINSTEHENDE Belegung soll immer die genaue
+    // Seite gemerkt werden ("Rechte Strg", nicht nur "Strg").
+    private static readonly int[] SideModifierCodes = [0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5];
+
+    private static bool IsModifierCode(int code) => code is 0x10 or 0x11 or 0x12 || SideModifierCodes.Contains(code);
+
     /// <summary>
     /// Sucht die erste Betaetigung -- Taste oder Knopf. Was zuerst kommt,
     /// gewinnt. So muss man sich nicht vorher entscheiden, ob man Tastatur
@@ -341,16 +381,22 @@ public sealed class PushToTalk : IDisposable
 
                 IsCapturing = false;
 
-                Captured?.Invoke(TalkKeyKind.GameController, button, Identify(id),
+                Captured?.Invoke(TalkKeyKind.GameController, button, KeyModifiers.None, Identify(id),
                                  $"{id + 1}: {DeviceName(id)} -- button {button + 1}");
                 return;
             }
         }
 
-        // Tastatur: alles ausser Maustasten und der Abbruchtaste.
+        // Tastatur, "richtige" Tasten zuerst -- alles ausser Maustasten, der
+        // Abbruchtaste und den Umschalttasten selbst (die zaehlen nur als
+        // Zusatz, siehe unten). Kommt hier etwas, ist eine gerade gehaltene
+        // Umschalttaste automatisch Teil der Belegung: "Strg+Umschalt+X"
+        // entsteht, indem man Strg und Umschalt haelt und dann X drueckt --
+        // die beiden Umschalttasten muessen dafuer nicht extra "neu" sein.
         for (var code = 0x08; code <= 0xFE; code++)
         {
             if (code is >= 0x01 and <= 0x06) continue;   // Maus
+            if (IsModifierCode(code)) continue;
 
             if ((GetAsyncKeyState(code) & 0x8000) == 0) continue;
             if (_baselineKeys[code]) continue;           // hielt schon vorher
@@ -358,9 +404,53 @@ public sealed class PushToTalk : IDisposable
             if (code == 0x1B) { IsCapturing = false; return; }   // Esc bricht ab
 
             IsCapturing = false;
-            Captured?.Invoke(TalkKeyKind.Keyboard, code, "", KeyName(code));
+            var modifiers = CurrentModifiers();
+            Captured?.Invoke(TalkKeyKind.Keyboard, code, modifiers, "",
+                             ModifierPrefix(modifiers) + KeyName(code));
             return;
         }
+
+        // Keine "richtige" Taste dazugekommen. Eine Umschalttaste ganz allein
+        // gilt weiterhin als eigene Belegung -- aber erst, wenn sie wieder
+        // losgelassen wird: sonst wuerde "Strg+Umschalt+X" nie als Kombination
+        // ankommen, weil "Strg" schon nach dem ersten Sekundenbruchteil fuer
+        // sich alleine gewonnen haette.
+        //
+        // Der Stand vom BEGINN dieses Durchlaufs wird fuer den Loslass-Test
+        // festgehalten, bevor die Schleife ihn evtl. selbst veraendert: haelt
+        // man zwei Umschalttasten gleichzeitig, wuerde eine spaeter im Array
+        // stehende sonst die zuerst gemerkte noch WAEHREND desselben
+        // Durchlaufs ueberschreiben -- das Loslassen der ersten Taste faende
+        // dann nie mehr sein Gegenstueck und verpuffte stillschweigend.
+        var armedAtStart = _armedModifierCode;
+
+        foreach (var code in SideModifierCodes)
+        {
+            var down = (GetAsyncKeyState(code) & 0x8000) != 0;
+
+            if (down && !_baselineKeys[code])
+            {
+                _armedModifierCode = code;
+            }
+            else if (!down && armedAtStart == code)
+            {
+                IsCapturing = false;
+                _armedModifierCode = -1;
+                Captured?.Invoke(TalkKeyKind.Keyboard, code, KeyModifiers.None, "", KeyName(code));
+                return;
+            }
+        }
+    }
+
+    /// <summary>"Ctrl+Shift+" vor dem Tastennamen, leer ohne Zusatztasten.</summary>
+    public static string ModifierPrefix(KeyModifiers modifiers)
+    {
+        var parts = new List<string>();
+        if (modifiers.HasFlag(KeyModifiers.Ctrl)) parts.Add("Ctrl");
+        if (modifiers.HasFlag(KeyModifiers.Shift)) parts.Add("Shift");
+        if (modifiers.HasFlag(KeyModifiers.Alt)) parts.Add("Alt");
+
+        return parts.Count > 0 ? string.Join("+", parts) + "+" : "";
     }
 
     /// <summary>Ein lesbarer Name fuer die gaengigen Tasten.</summary>

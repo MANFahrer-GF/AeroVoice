@@ -15,6 +15,19 @@ public enum TalkKeyKind
 }
 
 /// <summary>
+/// Zusatztasten zu einer Tastaturbelegung -- kombinierbar, deshalb Flags.
+/// Nur fuer Tastatur relevant: ein Joystick-Knopf kennt keine Umschalttasten.
+/// </summary>
+[Flags]
+public enum KeyModifiers
+{
+    None = 0,
+    Ctrl = 1,
+    Shift = 2,
+    Alt = 4
+}
+
+/// <summary>
 /// Alles, was sich das Programm zwischen zwei Starts merkt.
 ///
 /// Liegt als lesbare JSON-Datei neben der .exe. Wer will, kann sie mit einem
@@ -31,6 +44,13 @@ public sealed class AppSettings
 
     /// <summary>Virtueller Tastencode (bei Tastatur) -- Vorgabe: rechte Strg.</summary>
     public int TalkKey { get; set; } = 0xA3;
+
+    /// <summary>
+    /// Zusatztasten zur Sprechtaste (Strg/Umschalt/Alt), kombinierbar. Wer
+    /// alle einzelnen Tasten schon fuer anderes belegt hat, kann so z. B.
+    /// Strg+Umschalt+X nehmen statt nur X.
+    /// </summary>
+    public KeyModifiers TalkModifiers { get; set; } = KeyModifiers.None;
 
     /// <summary>Knopfnummer ab 0 (bei Joystick).</summary>
     public int TalkButton { get; set; }
@@ -60,6 +80,9 @@ public sealed class AppSettings
 
     /// <summary>Virtueller Tastencode. 0 heisst: nicht belegt.</summary>
     public int MenuKey { get; set; }
+
+    /// <summary>Zusatztasten zur Menuetaste, siehe <see cref="TalkModifiers"/>.</summary>
+    public KeyModifiers MenuModifiers { get; set; } = KeyModifiers.None;
 
     public int MenuButton { get; set; }
     public string MenuDevice { get; set; } = "";
