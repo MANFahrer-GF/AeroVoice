@@ -159,17 +159,24 @@ public partial class HelpWindow : Window
 
     private const string CommandsIntroDe =
         "Die Befehle selbst werden immer auf Englisch gesprochen — genau wie GSX " +
-        "sie in seinem Menü zeigt:";
+        "sie in seinem Menü zeigt. „start services“ fordert Catering, Wasser und " +
+        "Toilette nacheinander an; die Betankung bleibt beim EFB des Flugzeugs, " +
+        "„request boarding“ sagt man danach selbst:";
 
     private const string CommandsIntroEn =
         "The commands themselves are always spoken in English — exactly as GSX " +
-        "shows them in its own menu:";
+        "shows them in its own menu. “start services” requests catering, water and " +
+        "lavatory one after another; refueling stays with your aircraft's EFB, and " +
+        "you say “request boarding” yourself afterwards:";
 
     private const string CommandsList_ =
         "request refueling · request boarding · request deboarding · request catering · " +
         "request pushback · request jetway · request stairs · request ground power · " +
         "request de-icing · request water service · request lavatory service · " +
         "request cabin cleaning\n\n" +
+        "start services (catering, water, lavatory) · " +
+        "prepare gate / stand / parking + code (\"prepare gate alpha twelve\") · " +
+        "status · boarding status · reload simbrief · cockpit to ground\n\n" +
         "pushback: nose left · nose right · tail left · tail right · " +
         "southeast on apron · southwest on apron · straight pushback\n\n" +
         "yes · no · gate / stand / ramp + Nummer (z. B. \"gate 130\")";

@@ -79,6 +79,11 @@ request pushback · request jetway · request stairs · request ground power
 request de-icing · request water service · request lavatory service
 request cabin cleaning
 
+start services   (catering, water and lavatory one after another; no refueling)
+prepare gate / stand / parking + code (e.g. "prepare gate alpha twelve")
+status · boarding status · refueling status · ...
+reload simbrief · cockpit to ground
+
 pushback: nose left · nose right · tail left · tail right
 southeast on apron · southwest on apron · straight pushback
 

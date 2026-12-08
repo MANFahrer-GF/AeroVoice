@@ -16,7 +16,7 @@ namespace GsxVoice.Dialog;
 /// der Pushback-Richtung -- fragt das Programm und wartet. Eine Automatik, die
 /// einen Schlepper in die falsche Richtung schickt, ist schlimmer als gar keine.
 /// </summary>
-public sealed class DialogEngine
+public sealed partial class DialogEngine
 {
     private readonly GsxClient _client;
     private readonly IVoice _voice;
@@ -285,6 +285,8 @@ public sealed class DialogEngine
                 ReadServiceBoard();
                 return;
             }
+
+            if (await TryExtraCommandAsync(text)) return;
 
             var serviceId = FindService(text) ?? ServiceAtNumber(text);
 

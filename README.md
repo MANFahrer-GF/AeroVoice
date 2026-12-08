@@ -23,6 +23,11 @@ learning and reference — see [`URHEBERRECHT.md`](URHEBERRECHT.md) for the term
   fixed example list.
 - **Choice of recognition model size** (Tiny/Base/Small) in Settings — trade download
   size against accuracy, with a one-click way to remove a size you're no longer using.
+- **More than single services** — "start services" requests catering, water and
+  lavatory one after another (refueling stays with your aircraft's EFB), "prepare gate
+  alpha twelve" sets up a stand directly without paging the GSX list, "boarding status"
+  reads the progress ("84 of 180 passengers") and "status" lists everything running,
+  "reload simbrief" refreshes the plan, and "cockpit to ground" gets a "go ahead".
 - **Live ground-services overview** with progress bars.
 - **GSX on-screen messages** mirrored into the app, kept legible longer than in the sim.
 - **Bilingual UI (DE/EN)** — spoken commands are always English, exactly like GSX expects.
@@ -118,6 +123,12 @@ Strg+Umschalt+X), falls die Einzeltasten schon anderweitig vergeben sind. Die
 Spracherkennung bekommt außerdem live die tatsächlichen Menüpunkte des aktuellen
 Flughafens als Kontext — die Größe des Erkennungsmodells (Tiny/Base/Small) lässt sich
 in den Einstellungen frei wählen.
+
+Seit 1.3.0: „start services“ fordert Catering, Wasser und Toilette nacheinander an (die
+Betankung bleibt beim EFB des Flugzeugs), „prepare gate alpha twelve“ richtet eine
+Position direkt ein, ohne durch die GSX-Liste zu blättern, „boarding status“ liest den
+Fortschritt vor („status“ allein alle laufenden Dienste), „reload simbrief“ lädt den
+Flugplan neu, und auf „cockpit to ground“ antwortet der Boden mit „go ahead“.
 
 **Voraussetzungen:** Windows 10/11 64-Bit, MSFS 2020 oder 2024, GSX Pro (zwingend
 erforderlich), ein Mikrofon, eine freie Sprechtaste (Joystick-Button oder Tastatur).

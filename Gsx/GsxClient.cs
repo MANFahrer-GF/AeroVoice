@@ -303,6 +303,16 @@ public sealed class GsxClient : IAsyncDisposable
                 var code = msg["error"]?["code"]?.GetValue<string>();
                 var text = msg["error"]?["message"]?.GetValue<string>();
 
+                // Wartet CallAsync auf diese Antwort, wertet der Aufrufer sie
+                // aus und sagt sie verstaendlich an -- dann nicht zusaetzlich
+                // als "GSX rejected the command" im Streifen melden.
+                if (id is not null && _calls.TryRemove(id, out var call))
+                {
+                    Log?.Invoke(ok ? $"Command {id}: ok" : $"Command {id} rejected -- {code}: {text}");
+                    call.TrySetResult(msg);
+                    break;
+                }
+
                 CommandResult?.Invoke(id, ok, ok ? null : $"{code}: {text}");
                 break;
             }
@@ -336,8 +346,13 @@ public sealed class GsxClient : IAsyncDisposable
 
     // -------------------------------------------------------- Senden
 
+    /// <summary>Nur fuer Tests: ersetzt das Senden ueber den Socket.</summary>
+    internal Func<JsonObject, bool>? SendOverride { get; set; }
+
     private async Task<bool> SendRawAsync(JsonObject payload)
     {
+        if (SendOverride is { } send) return send(payload);
+
         var socket = _socket;
         if (socket is null || socket.State != WebSocketState.Open)
             return false;
@@ -384,6 +399,35 @@ public sealed class GsxClient : IAsyncDisposable
             payload["args"] = args;
 
         return await SendRawAsync(payload) ? id : null;
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<JsonObject>> _calls = new();
+
+    /// <summary>
+    /// Schickt ein Kommando und wartet auf die passende result-Nachricht
+    /// (§11). null, wenn nichts gesendet werden konnte oder die Antwort
+    /// ausbleibt -- dann weiss man nichts ueber den Ausgang.
+    /// </summary>
+    public async Task<JsonObject?> CallAsync(string verb, JsonObject? args = null, TimeSpan? timeout = null)
+    {
+        var id = $"c-{Interlocked.Increment(ref _commandCounter)}";
+        var call = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _calls[id] = call;
+
+        var payload = new JsonObject { ["type"] = "command", ["id"] = id, ["verb"] = verb };
+        if (args is not null) payload["args"] = args;
+
+        try
+        {
+            if (!await SendRawAsync(payload)) return null;
+
+            var done = await Task.WhenAny(call.Task, Task.Delay(timeout ?? TimeSpan.FromSeconds(10)));
+            return done == call.Task ? call.Task.Result : null;
+        }
+        finally
+        {
+            _calls.TryRemove(id, out _);
+        }
     }
 
     /// <summary>Fordert einen Service an, z.B. "Refueling" (Guide Anhang B).</summary>

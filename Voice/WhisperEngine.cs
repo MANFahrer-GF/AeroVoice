@@ -78,7 +78,7 @@ public sealed class WhisperEngine : IDisposable
     /// Himmelsrichtungen, "taxiway"/"taxi", "onto", "pull" und "position" --
     /// keiner davon war vorher im Wortschatz.
     /// </summary>
-    private const string Vocabulary =
+    internal const string Vocabulary =
         "GSX ground services. " +
         "Request refueling. Request boarding. Request deboarding. Request catering. " +
         "Request pushback. Request jetway. Request stairs. Request ground power. " +
@@ -89,7 +89,9 @@ public sealed class WhisperEngine : IDisposable
         "Facing north, facing south, facing east, facing west, facing northeast, " +
         "facing northwest, facing southeast, facing southwest. " +
         "Onto taxiway, pull forward, standard position. " +
-        "Yes. No. Gate, stand, ramp numbers.";
+        "Yes. No. Gate, stand, ramp numbers. " +
+        "Cockpit to ground. Start services. Reload SimBrief. Status. Boarding status. " +
+        "Prepare gate. Prepare stand. Prepare parking. Prepare remote. Prepare apron.";
 
     public WhisperEngine(Action<string> log, string modelKey)
     {

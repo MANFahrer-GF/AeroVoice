@@ -468,8 +468,11 @@ public static class MenuRules
         return string.Join(" ", result);
     }
 
+    /// <summary>Woerter, mit denen GSX Positionen benennt (auch fuer "prepare gate ...").</summary>
+    internal const string GateWords = "gate|stand|parking|spot|bay|remote|apron|terminal|dock|ramp|pier";
+
     private static readonly Regex GateWord = new(
-        @"\b(gate|stand|parking|spot|bay|remote|apron|terminal|dock|ramp|pier)\b",
+        @"\b(" + GateWords + @")\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
