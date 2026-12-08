@@ -186,6 +186,9 @@ public partial class HelpWindow : Window
         "sprechen.\n\n" +
         "Klingt es doppelt? Im Task-Manager prüfen, ob AeroVoice irrtümlich " +
         "zweimal läuft — ab Version 1.0 verhindert das Programm das von selbst.\n\n" +
+        "Oben steht „Getrennt“? Dann erreicht AeroVoice GSX nicht. Läuft MSFS " +
+        "mit GSX? Im GSX-Panel im Sim muss der Remote-Control-Server " +
+        "eingeschaltet sein.\n\n" +
         "Ein Log für die Fehlersuche liegt immer im Ordner „logs“ neben dem " +
         "Programm, auch erreichbar über Über → Logordner öffnen.";
 
@@ -201,6 +204,9 @@ public partial class HelpWindow : Window
         "normally again.\n\n" +
         "Sounds doubled? Check Task Manager for AeroVoice running twice by " +
         "mistake — since version 1.0 the program prevents that on its own.\n\n" +
+        "The header says “Disconnected”? Then AeroVoice can't reach GSX. Is " +
+        "MSFS with GSX running? The remote control server must be enabled in " +
+        "GSX's in-sim panel.\n\n" +
         "A log for troubleshooting always sits in the “logs” folder next to the " +
         "program, also reachable via About → Open log folder.";
 }

@@ -160,6 +160,9 @@ public static class Texts
         ["startupHintNoKey"] = ("Danach mit dem Knopf „GSX-Menü“.",
                                 "Then use the “GSX menu” button."),
 
+        ["disconnectedHint"] = ("Keine Verbindung zu GSX. Läuft MSFS mit GSX? Im GSX-Panel im Sim den Remote-Control-Server einschalten.",
+                                "Not connected to GSX. Is MSFS with GSX running? Enable the remote control server in GSX's in-sim panel."),
+
         // Standbindung
         ["notAtGate"] = ("Nicht an einer Position – GSX kann hier keine Dienste ausführen.",
                          "Not at a stand -- GSX cannot run any service here."),

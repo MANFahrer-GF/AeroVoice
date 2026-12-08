@@ -220,7 +220,7 @@ public sealed class GsxClient : IAsyncDisposable
     /// Verarbeitet eine Server-Nachricht. Entspricht der apply()-Funktion des
     /// mitgelieferten Referenz-Clients (GSX/remoteClient/js/store.js).
     /// </summary>
-    private void Apply(JsonObject msg)
+    internal void Apply(JsonObject msg)
     {
         var type = msg["type"]?.GetValue<string>();
 
@@ -319,12 +319,18 @@ public sealed class GsxClient : IAsyncDisposable
         Log?.Invoke(text);
     }
 
-    private void SetDisconnected()
+    internal void SetDisconnected()
     {
         if (!IsConnected && !GsxRunning) return;
 
         IsConnected = false;
         GsxRunning = false;
+
+        // Den alten Zustand verwerfen: sonst zeigt das Board weiter
+        // "anforderbar", eine offene Rueckfrage bliebe stehen und eine
+        // zuletzt sichtbare GSX-Meldung haenge fest. Nach dem Wiederverbinden
+        // kommt ohnehin ein vollstaendiger Snapshot.
+        State = new JsonObject();
         StateChanged?.Invoke("disconnected");
     }
 

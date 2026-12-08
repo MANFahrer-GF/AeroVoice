@@ -117,7 +117,11 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Die Tipps, die sich im Meldungsstreifen abwechseln, wenn dieser frei ist.</summary>
-    private string[] IdleTips() => [StartupHintText(), Texts.Get("numberTip")];
+    // Ohne Verbindung zu GSX helfen die Bedienungstipps nicht -- dann steht
+    // dort nur, woran es liegen kann.
+    private string[] IdleTips() => _client.IsConnected
+        ? [StartupHintText(), Texts.Get("numberTip")]
+        : [Texts.Get("disconnectedHint")];
 
     private void ShowStartupHint()
     {
@@ -432,6 +436,10 @@ public partial class MainWindow : Window
     /// </summary>
     private void UpdateGsxMessage()
     {
+        // Ohne Verbindung keine GSX-Meldung nachlaufen lassen -- sonst
+        // verdeckt sie bis zu GsxMsgLinger den Verbindungshinweis.
+        if (!_client.IsConnected) _gsxMsgShown = "";
+
         var msg = _client.State["message"];
         var visible = msg?["visible"]?.GetValue<bool>() ?? false;
         var text = msg?["text"]?.ToString() ?? "";
@@ -476,8 +484,20 @@ public partial class MainWindow : Window
     private DateTime _tipSwitchAt = DateTime.MinValue;
     private static readonly TimeSpan TipInterval = TimeSpan.FromSeconds(14);
 
+    private bool? _tipConnected;
+
     private void UpdateIdleTip()
     {
+        // Verbindung gekommen oder gegangen: sofort den passenden Tipp zeigen,
+        // nicht erst nach Ablauf des Intervalls -- sonst stuende "Keine
+        // Verbindung" noch neben dem gruenen Chip.
+        if (_tipConnected != _client.IsConnected)
+        {
+            _tipConnected = _client.IsConnected;
+            _tipIndex = -1;
+            _tipSwitchAt = DateTime.MinValue;
+        }
+
         if (DateTime.UtcNow < _tipSwitchAt && MsgTag.Text == "TIP") return;
 
         var tips = IdleTips();
@@ -1014,6 +1034,17 @@ public partial class MainWindow : Window
 
     private async System.Threading.Tasks.Task ToggleMenuAsync()
     {
+        // Ohne Verbindung oder ohne laufendes GSX passiert nichts -- dann
+        // nicht den Werkzeugleisten-Tipp als Ursache nennen, sondern die echte.
+        if (!_client.IsConnected || !_client.GsxRunning)
+        {
+            MsgTag.Text = "TIP";
+            SetMsgAccent("Running");
+            ShowMessage(Texts.Get(_client.IsConnected ? "gsxNotReady" : "disconnectedHint"));
+            _tipSwitchAt = DateTime.UtcNow + TipInterval;   // ein volles Intervall stehen lassen
+            return;
+        }
+
         var open = _client.State["menuShown"]?.GetValue<bool>() ?? false;
 
         if (open)

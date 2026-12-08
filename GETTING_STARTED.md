@@ -99,6 +99,9 @@ yes · no · gate / stand / ramp + number (e.g. "gate 130")
 - **Sounds doubled?** Check Task Manager for AeroVoice running twice by
   mistake — AeroVoice prevents this on its own, but it's worth a look if it
   ever happens.
+- **The header says "Disconnected"?** Then AeroVoice can't reach GSX. Is
+  MSFS with GSX running? The remote control server must be enabled in GSX's
+  in-sim panel.
 - **Still stuck?** A log for troubleshooting always sits in the `logs`
   folder next to the program, also reachable via *About → Open log folder*.
   Open an [Issue](../../issues) with what you were doing and what the log

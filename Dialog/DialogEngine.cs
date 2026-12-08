@@ -235,6 +235,28 @@ public sealed class DialogEngine
 
         try
         {
+            // "say again" geht auch ohne Verbindung -- aber nur ohne offene
+            // Rueckfrage. Mit offener Frage bleibt es beim alten Weg ueber
+            // AnswerAsync, damit keine alte nummerierte Ansage zur offenen
+            // Frage vorgelesen wird.
+            if (Pending is null && text.Equals("say again", StringComparison.OrdinalIgnoreCase))
+            {
+                _voice.Say(_lastSpoken);
+                return;
+            }
+
+            // Erst die Verbindung, dann alles andere -- auch vor einer offenen
+            // Rueckfrage: ohne Verbindung erreicht keine Antwort GSX, sie zu
+            // bestaetigen waere gelogen. Und ohne Verbindung ist der Zustand
+            // leer: AtGate waere immer false (frueher kam deshalb "Not at a
+            // stand"), Nummern liessen sich nicht aufloesen.
+            if (GsxUnavailableReason() is { } reason)
+            {
+                Reply(reason);
+                Log?.Invoke($"\"{text}\" refused -- {reason}");
+                return;
+            }
+
             // Steht eine Rueckfrage an, gilt die Antwort ihr -- und nur ihr.
             if (Pending is { } question)
             {
@@ -261,12 +283,6 @@ public sealed class DialogEngine
                 text.Contains("what is available", StringComparison.OrdinalIgnoreCase))
             {
                 ReadServiceBoard();
-                return;
-            }
-
-            if (text.Equals("say again", StringComparison.OrdinalIgnoreCase))
-            {
-                _voice.Say(_lastSpoken);
                 return;
             }
 
@@ -383,6 +399,22 @@ public sealed class DialogEngine
         var board = _client.GetServices();
         return index < board.Count ? board[index].Id : null;
     }
+
+    /// <summary>Gleicher Wortlaut wie der Hinweis im Meldungsstreifen (Texts "disconnectedHint", EN).</summary>
+    internal const string NotConnectedText =
+        "Not connected to GSX. Is MSFS with GSX running? Enable the remote control server in GSX's in-sim panel.";
+
+    /// <summary>
+    /// Warum GSX gerade gar nicht erreichbar ist -- oder null, wenn die
+    /// Verbindung steht und GSX laeuft. Kommt in OnHeard vor allem ausser
+    /// "say again" ohne offene Rueckfrage.
+    /// </summary>
+    private string? GsxUnavailableReason() =>
+        !_client.IsConnected
+            ? NotConnectedText
+            : !_client.GsxRunning
+                ? "GSX is not ready yet."
+                : null;
 
     /// <summary>Liest die anforderbaren Dienste mit ihren Nummern vor.</summary>
     private void ReadServiceBoard()
