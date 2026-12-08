@@ -490,6 +490,8 @@ public sealed partial class DialogEngine
 /// </summary>
 public static class GateMatcher
 {
+    private static readonly bool[] Passes = [false, true];
+
     private static readonly string[][] Tiers =
     [
         ["uiName", "uiGateName"],
@@ -500,24 +502,36 @@ public static class GateMatcher
     public static (JsonObject? Match, IReadOnlyList<string> Candidates) Find(
         JsonArray parkings, string keyword, string spokenCode)
     {
-        var code = Norm(spokenCode);
-        if (code.Length == 0) return (null, []);
-        var qualified = Norm(keyword) + code;
+        if (Norm(spokenCode, false).Length == 0) return (null, []);
 
         var all = parkings.OfType<JsonObject>().ToList();
 
         foreach (var fields in Tiers)
         {
             // "gate 12" soll "Gate 12" treffen, nicht zugleich "Parking 12".
-            var exact = all.Where(p => Keys(p, fields).Contains(qualified)).ToList();
-            if (exact.Count == 1) return (exact[0], []);
+            // Je Abgleich erst exakt mit Nullen, dann ohne fuehrende Nullen:
+            // "Gate 05" neben "Gate 5" bleibt erreichbar, "Gate 01A" trifft "one alpha".
+            List<JsonObject>? hit = null;
+            foreach (var strip in Passes)
+            {
+                var qualified = Norm(keyword, strip) + Norm(spokenCode, strip);
+                var exact = all.Where(p => Keys(p, fields, strip).Contains(qualified)).ToList();
+                if (exact.Count > 0) { hit = exact; break; }
+            }
 
-            var loose = exact.Count > 1 ? exact : all.Where(p => Keys(p, fields).Contains(code)).ToList();
-            if (loose.Count == 1) return (loose[0], []);
+            if (hit is null)
+                foreach (var strip in Passes)
+                {
+                    var code = Norm(spokenCode, strip);
+                    var loose = all.Where(p => Keys(p, fields, strip).Contains(code)).ToList();
+                    if (loose.Count > 0) { hit = loose; break; }
+                }
+
+            if (hit is { Count: 1 }) return (hit[0], []);
 
             // Mehrdeutig zaehlt nach Eintraegen, nicht nach Namen.
-            if (loose.Count > 1)
-                return (null, loose.Select(DisplayName).Distinct().ToList());
+            if (hit is { Count: > 1 })
+                return (null, hit.Select(DisplayName).Distinct().ToList());
         }
 
         return (null, []);
@@ -562,7 +576,7 @@ public static class GateMatcher
     private static string? First(JsonObject p, params string[] fields) =>
         fields.Select(f => p[f]?.ToString()).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 
-    private static HashSet<string> Keys(JsonObject p, string[] fields)
+    private static HashSet<string> Keys(JsonObject p, string[] fields, bool strip)
     {
         var keys = new HashSet<string>();
 
@@ -571,16 +585,38 @@ public static class GateMatcher
             var raw = p[field]?.ToString();
             if (string.IsNullOrWhiteSpace(raw)) continue;
 
-            keys.Add(Norm(raw));
+            keys.Add(Norm(raw, strip));
+
+            var words = Regex.Split(raw, @"[^\p{L}\p{N}]+").Where(w => w.Length > 0).ToList();
 
             // Das letzte Wort allein: "Gate A12" -> "a12", "Parking 12" -> "12".
+            // Ohne Ziffer nur, wenn der Name gar keine Nummer hat -- sonst traefe
+            // "prepare stand cargo" den Stand "B 12 Cargo".
             var last = raw.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Last();
-            keys.Add(Norm(last));
+            if (HasDigit(last) || !words.Any(HasDigit)) keys.Add(Norm(last, strip));
+
+            // Echte GSX-Profile haengen Woerter an ("B 12 Cargo") oder trennen
+            // Buchstabe und Nummer ("A 12"). Darum auch die letzte Nummer allein und
+            // mit dem Wort davor ("A 12" -> "a12", "B 12 Cargo" -> "b12"). Nur die
+            // letzte: bei "Apron 2 Stand 15" ist "apron2" ein Bruchstueck ohne Standnummer.
+            var lastNumber = words.FindLastIndex(HasDigit);
+            if (lastNumber >= 0)
+            {
+                keys.Add(Norm(words[lastNumber], strip));
+                if (lastNumber > 0 && !HasDigit(words[lastNumber - 1]))
+                    keys.Add(Norm(words[lastNumber - 1] + words[lastNumber], strip));
+            }
         }
 
         return keys;
     }
 
-    private static string Norm(string s) =>
-        new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+    private static bool HasDigit(string s) => s.Any(char.IsDigit);
+
+    // strip: fuehrende Nullen weglassen (GSX zeigt "Gate 01A", gesprochen wird "gate one alpha").
+    private static string Norm(string s, bool strip)
+    {
+        var n = new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        return strip ? Regex.Replace(n, @"(?<!\d)0+(?=\d)", "") : n;
+    }
 }

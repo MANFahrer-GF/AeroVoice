@@ -361,6 +361,74 @@ public class CommandTests
         Assert.Equal("Gate 12", Assert.Single(r.Sent)["args"]!["gate"]!.ToString());
     }
 
+    // Namensformen aus echten GSX-Flughafenprofilen (CustomizedName, Teil nach "|").
+    private static JsonArray RealProfileParkings() => new(
+        new JsonObject { ["uiName"] = "Gate 1", ["number"] = 1 },
+        new JsonObject { ["uiName"] = "Gate 01A", ["number"] = 101 },
+        new JsonObject { ["uiName"] = "Gate 02B", ["number"] = 102 },
+        new JsonObject { ["uiName"] = "A 12", ["number"] = 212 },
+        new JsonObject { ["uiName"] = "B 12 Cargo", ["number"] = 312 },
+        new JsonObject { ["uiName"] = "Stand C39", ["number"] = 439 },
+        new JsonObject { ["uiName"] = "Remote 351", ["number"] = 351 },
+        new JsonObject { ["uiName"] = "Apron 2 Stand 15", ["number"] = 515 },
+        new JsonObject { ["uiName"] = "Apron B2 Stand 16", ["number"] = 516 });
+
+    [Theory]
+    [InlineData("prepare gate one", "Gate 1")]
+    [InlineData("prepare gate one alpha", "Gate 01A")]
+    [InlineData("prepare gate zero two bravo", "Gate 02B")]
+    [InlineData("prepare stand alpha twelve", "A 12")]
+    [InlineData("prepare cargo bravo twelve", "B 12 Cargo")]
+    [InlineData("prepare stand bravo one two", "B 12 Cargo")]
+    [InlineData("prepare stand charlie three nine", "Stand C39")]
+    [InlineData("prepare remote three five one", "Remote 351")]
+    [InlineData("prepare stand one five", "Apron 2 Stand 15")]
+    [InlineData("prepare stand one six", "Apron B2 Stand 16")]
+    public void Real_profile_stand_names_are_found(string spoken, string expected)
+    {
+        var r = new Rig();
+        r.Snapshot(Board(), RealProfileParkings());
+        r.Responder = cmd => r.Result(cmd, ok: true, payload: new JsonObject { ["warnings"] = new JsonArray() });
+
+        r.Voice.Hear(spoken);
+
+        Assert.Equal(expected, Assert.Single(r.Sent)["args"]!["gate"]!.ToString());
+    }
+
+    // Bruchstuecke und Nummern mitten im Namen duerfen nie einen Stand eindeutig treffen.
+    [Theory]
+    [InlineData("prepare stand bravo", "Stand B not found at this airport.")]
+    [InlineData("prepare stand cargo", "Stand CARGO not found at this airport.")]
+    [InlineData("prepare stand two", "Stand 2 not found at this airport.")]
+    [InlineData("prepare apron two", "Apron 2 not found at this airport.")]
+    [InlineData("prepare stand bravo two", "Stand B2 not found at this airport.")]
+    public void Fragments_of_real_names_select_nothing(string spoken, string reply)
+    {
+        var r = new Rig();
+        r.Snapshot(Board(), RealProfileParkings());
+
+        r.Voice.Hear(spoken);
+
+        Assert.Empty(r.Sent);
+        Assert.Equal(reply, r.Dialog.LastReply);
+    }
+
+    [Theory]
+    [InlineData("prepare gate zero five", "Gate 05")]
+    [InlineData("prepare gate five", "Gate 5")]
+    public void Leading_zero_and_plain_number_stay_separately_reachable(string spoken, string expected)
+    {
+        var r = new Rig();
+        r.Snapshot(Board(), new JsonArray(
+            new JsonObject { ["uiName"] = "Gate 05", ["number"] = 105 },
+            new JsonObject { ["uiName"] = "Gate 5", ["number"] = 5 }));
+        r.Responder = cmd => r.Result(cmd, ok: true, payload: new JsonObject { ["warnings"] = new JsonArray() });
+
+        r.Voice.Hear(spoken);
+
+        Assert.Equal(expected, Assert.Single(r.Sent)["args"]!["gate"]!.ToString());
+    }
+
     [Fact]
     public void Prepare_stand_with_letters_and_three_digits()
     {
